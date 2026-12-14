@@ -1,0 +1,1644 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mídia Tupã — Gestão de Agência & Portal do Cliente</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --brand-black: #111111;
+      --brand-gold: #D4AF37;
+      --brand-gold-dark: #B59124;
+      --brand-red: #C81010;
+    }
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #F6F5F2;
+      color: #1A1A1A;
+    }
+    .font-brand {
+      font-family: 'Cinzel', serif;
+    }
+    .brand-gradient {
+      background: linear-gradient(135deg, #111111 0%, #1F1D18 100%);
+    }
+    .gold-border {
+      border-color: rgba(212, 175, 55, 0.35);
+    }
+    .tab-active {
+      background-color: #111111;
+      color: #D4AF37;
+      border-color: #D4AF37;
+    }
+    /* Estilos exclusivos para impressão / PDF de Propostas */
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #proposal-printable-area, #proposal-printable-area * {
+        visibility: visible;
+      }
+      #proposal-printable-area {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        box-shadow: none !important;
+        border: none !important;
+        margin: 0 !important;
+        padding: 20px !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- =========================================================
+       TELA 1: PAINEL ADMINISTRATIVO (MÍDIA TUPÃ)
+  ========================================================= -->
+  <div id="admin-shell" class="flex-1 flex flex-col">
+    <!-- Cabeçalho Oficial -->
+    <header class="brand-gradient text-white border-b-2 border-[#D4AF37] sticky top-0 z-30 shadow-lg">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <!-- Emblema SVG Mídia Tupã -->
+          <div class="w-11 h-11 rounded-full bg-black border-2 border-[#D4AF37] flex items-center justify-center shadow-md shrink-0">
+            <svg viewBox="0 0 100 100" class="w-8 h-8">
+              <circle cx="50" cy="50" r="44" fill="none" stroke="#D4AF37" stroke-width="4"/>
+              <path d="M26 42 L50 22 L74 42" fill="none" stroke="#C81010" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M50 35 L50 72 M34 53 L66 53 M24 73 Q50 69 76 73" fill="none" stroke="#C81010" stroke-width="6" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="font-brand text-lg sm:text-xl font-bold tracking-wider text-[#D4AF37]">MÍDIA TUPÃ</h1>
+              <span id="sync-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700 font-medium">
+                ● Conectado à Nuvem
+              </span>
+            </div>
+            <p class="text-xs text-stone-400">Central Operacional, Contratos & Orçamentos</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+          <button onclick="openTaskModal()" class="px-3.5 py-2 rounded-lg bg-[#D4AF37] hover:bg-[#B59124] text-black font-semibold text-xs sm:text-sm transition flex items-center gap-1.5 shadow">
+            <span>+ Nova Demanda</span>
+          </button>
+          <button onclick="switchToClientPortal()" class="px-3.5 py-2 rounded-lg bg-stone-800 hover:bg-stone-700 text-[#D4AF37] border border-[#D4AF37]/50 font-semibold text-xs sm:text-sm transition flex items-center gap-1.5">
+            <span>🔐 Portal do Cliente (CNPJ)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Barra de Navegação -->
+      <nav class="bg-[#181818] border-t border-stone-800 overflow-x-auto">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-2 py-2 text-xs sm:text-sm">
+          <button onclick="setAdminTab('dashboard')" id="nav-dashboard" class="admin-tab tab-active px-3.5 py-1.5 rounded-lg border border-transparent font-medium whitespace-nowrap transition">
+            📊 Visão Geral & Clientes
+          </button>
+          <button onclick="setAdminTab('kanban')" id="nav-kanban" class="admin-tab px-3.5 py-1.5 rounded-lg border border-transparent text-stone-300 hover:text-white font-medium whitespace-nowrap transition">
+            📋 Fluxo Vertical (Kanban)
+          </button>
+          <button onclick="setAdminTab('calendar')" id="nav-calendar" class="admin-tab px-3.5 py-1.5 rounded-lg border border-transparent text-stone-300 hover:text-white font-medium whitespace-nowrap transition">
+            📅 Calendário Mensal (PDF)
+          </button>
+          <button onclick="setAdminTab('contracts')" id="nav-contracts" class="admin-tab px-3.5 py-1.5 rounded-lg border border-transparent text-stone-300 hover:text-white font-medium whitespace-nowrap transition">
+            📑 Contratos & CNPJs
+          </button>
+          <button onclick="setAdminTab('proposals')" id="nav-proposals" class="admin-tab px-3.5 py-1.5 rounded-lg border border-transparent text-stone-300 hover:text-white font-medium whitespace-nowrap transition">
+            💼 Propostas & Orçamentos
+          </button>
+        </div>
+      </nav>
+    </header>
+
+    <!-- Conteúdo Principal do Admin -->
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 flex-1">
+
+      <!-- =====================================
+           ABA 1: VISÃO GERAL & CLIENTES
+      ===================================== -->
+      <section id="view-dashboard" class="space-y-6">
+        <!-- KPIs -->
+        <div id="kpi-container" class="grid grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+        <!-- Cards Contratuais dos 3 Clientes -->
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-brand text-lg font-bold text-stone-900">Regras Contratuais & Operação Ativa</h2>
+            <span class="text-xs text-stone-500">Atualização automática na nuvem</span>
+          </div>
+          <div id="clients-cards-grid" class="grid grid-cols-1 lg:grid-cols-3 gap-5"></div>
+        </div>
+
+        <!-- Checklists Semanais e Fila de Tráfego -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="bg-white rounded-xl border border-stone-200 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h3 class="font-bold text-stone-900">Checklist Semanal de Postagens</h3>
+                <p class="text-xs text-stone-500">Saudfarma (3/sem) & Dra. Jaqueline (1 Reels + 1 Carrossel/sem)</p>
+              </div>
+              <button onclick="resetWeeklyChecklist()" class="text-xs px-2.5 py-1 rounded bg-stone-100 hover:bg-stone-200 text-stone-700 font-medium">
+                Virar Semana
+              </button>
+            </div>
+            <div id="weekly-checklist-container" class="space-y-2.5"></div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-stone-200 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h3 class="font-bold text-stone-900">Fila Rápida — Vídeos Brutos (Tráfego Pago)</h3>
+                <p class="text-xs text-stone-500">Saudfarma Prime: gravação sem edição + upload no Drive</p>
+              </div>
+              <button onclick="openTrafficModal()" class="text-xs px-3 py-1.5 rounded bg-[#111111] text-[#D4AF37] font-semibold hover:bg-stone-800">
+                + Pedido Tráfego
+              </button>
+            </div>
+            <div id="traffic-queue-container" class="space-y-2.5"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =====================================
+           ABA 2: KANBAN 100% VERTICAL
+      ===================================== -->
+      <section id="view-kanban" class="hidden space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-xl border border-stone-200 shadow-sm">
+          <div>
+            <h2 class="font-brand text-lg font-bold text-stone-900">Fluxo de Produção Vertical</h2>
+            <p class="text-xs text-stone-500">Etapas empilhadas de cima para baixo — avance ou volte cards com um clique</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="kanban-client-filter" onchange="renderKanban()" class="text-sm border border-stone-300 rounded-lg px-3 py-2 bg-white">
+              <option value="all">Todos os Clientes</option>
+              <option value="daniele">Dra. Daniele Santos</option>
+              <option value="saudfarma">Farmácia Saudfarma Prime</option>
+              <option value="jaqueline">Dra. Jaqueline Brito</option>
+            </select>
+            <button onclick="openTaskModal()" class="px-3.5 py-2 rounded-lg bg-[#111111] text-[#D4AF37] text-sm font-semibold">
+              + Nova Demanda
+            </button>
+          </div>
+        </div>
+        <div id="vertical-kanban-container" class="space-y-4"></div>
+      </section>
+
+      <!-- =====================================
+           ABA 3: CALENDÁRIO MENSAL (PDF + VISUAL)
+      ===================================== -->
+      <section id="view-calendar" class="hidden space-y-5">
+        <div class="bg-white p-4 rounded-xl border border-stone-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="font-brand text-lg font-bold text-stone-900">Calendário Mensal & Cronograma Conectado</h2>
+            <p class="text-xs text-stone-500">Verde = Pronto | Amarelo = Em Andamento | Vermelho = Não Feito (sincronizados automaticamente)</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex rounded-lg border border-stone-300 overflow-hidden text-xs font-semibold">
+              <button onclick="setCalendarClientTab('all')" id="cal-tab-all" class="cal-client-tab px-3 py-2 bg-[#111111] text-[#D4AF37]">Visão Geral</button>
+              <button onclick="setCalendarClientTab('daniele')" id="cal-tab-daniele" class="cal-client-tab px-3 py-2 bg-white text-stone-700 hover:bg-stone-50">Dra. Daniele</button>
+              <button onclick="setCalendarClientTab('saudfarma')" id="cal-tab-saudfarma" class="cal-client-tab px-3 py-2 bg-white text-stone-700 hover:bg-stone-50">Saudfarma</button>
+              <button onclick="setCalendarClientTab('jaqueline')" id="cal-tab-jaqueline" class="cal-client-tab px-3 py-2 bg-white text-stone-700 hover:bg-stone-50">Dra. Jaqueline</button>
+            </div>
+            <label class="cursor-pointer px-3.5 py-2 rounded-lg bg-[#D4AF37] hover:bg-[#B59124] text-black text-xs font-bold shadow">
+              📄 Importar Calendário PDF
+              <input type="file" accept=".pdf" class="hidden" onchange="handleCalendarPdfUpload(event)" />
+            </label>
+            <button onclick="openCalendarItemModal()" class="px-3.5 py-2 rounded-lg bg-stone-900 text-white text-xs font-semibold">
+              + Adicionar Data
+            </button>
+          </div>
+        </div>
+
+        <!-- Métricas do Calendário -->
+        <div id="calendar-stats-bar" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+
+        <!-- Grade Visual do Mês Atual -->
+        <div class="bg-white rounded-xl border border-stone-200 p-4 sm:p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <h3 id="calendar-month-title" class="font-brand text-base sm:text-lg font-bold text-stone-900"></h3>
+            <div class="flex items-center gap-3 text-xs">
+              <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> Pronto</span>
+              <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span> Em Andamento</span>
+              <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-red-600 inline-block"></span> Não Feito</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-7 gap-1.5 text-center text-xs font-bold text-stone-500 mb-2">
+            <div>DOM</div><div>SEG</div><div>TER</div><div>QUA</div><div>QUI</div><div>SEX</div><div>SÁB</div>
+          </div>
+          <div id="visual-month-grid" class="grid grid-cols-7 gap-1.5"></div>
+        </div>
+
+        <!-- Lista / Cronograma Detalhado Conectado Logo Abaixo -->
+        <div class="bg-white rounded-xl border border-stone-200 p-4 sm:p-5 shadow-sm">
+          <h3 class="font-bold text-stone-900 mb-3">Cronograma Detalhado (Sincronizado com o Calendário Acima)</h3>
+          <div id="calendar-list-container" class="space-y-2.5"></div>
+        </div>
+      </section>
+
+      <!-- =====================================
+           ABA 4: CONTRATOS & CNPJs
+      ===================================== -->
+      <section id="view-contracts" class="hidden space-y-5">
+        <div class="bg-white p-4 rounded-xl border border-stone-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="font-brand text-lg font-bold text-stone-900">Gestão de Contratos, Escopo & Acesso CNPJ</h2>
+            <p class="text-xs text-stone-500">Configure o CNPJ de cada cliente para liberar o acesso individual no Portal do Cliente</p>
+          </div>
+        </div>
+        <div id="contracts-grid" class="grid grid-cols-1 lg:grid-cols-3 gap-5"></div>
+      </section>
+
+      <!-- =====================================
+           ABA 5: GERADOR DE PROPOSTAS & ORÇAMENTOS
+      ===================================== -->
+      <section id="view-proposals" class="hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          
+          <!-- Formulário Construtor (Esquerda - 5 colunas) -->
+          <div class="lg:col-span-5 bg-white rounded-xl border border-stone-200 p-5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between border-b border-stone-200 pb-3">
+              <div>
+                <h2 class="font-brand text-lg font-bold text-stone-900">Nova Proposta Comercial</h2>
+                <p class="text-xs text-stone-500">Monte escopo, valor/hora e gere PDF oficial</p>
+              </div>
+              <button onclick="resetProposalForm()" class="text-xs px-2.5 py-1 rounded bg-stone-100 hover:bg-stone-200 text-stone-700 font-medium">
+                Limpar
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-stone-700 mb-1">Cliente / Empresa</label>
+                <input type="text" id="prop-client-name" oninput="updateProposalPreview()" placeholder="Ex: Clínica Estética Bella" class="w-full text-sm border border-stone-300 rounded-lg px-3 py-2" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-stone-700 mb-1">Responsável / Contato</label>
+                <input type="text" id="prop-contact-name" oninput="updateProposalPreview()" placeholder="Ex: Dra. Mariana" class="w-full text-sm border border-stone-300 rounded-lg px-3 py-2" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-stone-700 mb-1">Título do Projeto</label>
+                <input type="text" id="prop-title" oninput="updateProposalPreview()" value="Gestão de Conteúdo & Captação Audiovisual" class="w-full text-sm border border-stone-300 rounded-lg px-3 py-2" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-stone-700 mb-1">Validade da Proposta</label>
+                <input type="text" id="prop-validity" oninput="updateProposalPreview()" value="7 dias corridos" class="w-full text-sm border border-stone-300 rounded-lg px-3 py-2" />
+              </div>
+            </div>
+
+            <!-- Adicionar Item de Serviço -->
+            <div class="bg-stone-50 p-3.5 rounded-xl border border-stone-200 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-stone-700">Adicionar Item ao Orçamento</span>
+              </div>
+              <div>
+                <input type="text" id="item-desc" placeholder="Descrição (ex: Captação externa / Edição Reels)" class="w-full text-sm border border-stone-300 rounded-lg px-3 py-2 bg-white" />
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label class="block text-[11px] font-semibold text-stone-600 mb-1">Cobrança</label>
+                  <select id="item-unit-type" class="w-full text-xs border border-stone-300 rounded-lg px-2 py-2 bg-white">
+                    <option value="hora">Por Hora (h)</option>
+                    <option value="entrega">Por Entrega</option>
+                    <option value="pacote">Pacote Mensal</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-stone-600 mb-1">Qtd / Horas</label>
+                  <input type="number" id="item-qty" value="4" min="1" step="0.5" class="w-full text-xs border border-stone-300 rounded-lg px-2.5 py-2 bg-white" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-stone-600 mb-1">Valor Unit. (R$)</label>
+                  <input type="number" id="item-rate" value="150" min="0" step="10" class="w-full text-xs border border-stone-300 rounded-lg px-2.5 py-2 bg-white" />
+                </div>
+              </div>
+              <button onclick="addProposalItem()" class="w-full py-2 rounded-lg bg-[#111111] hover:bg-stone-800 text-[#D4AF37] text-xs font-bold transition">
+                + Incluir Serviço na Proposta
+              </button>
+            </div>
+
+            <!-- Lista de Itens Adicionados -->
+            <div id="proposal-builder-items" class="space-y-2 max-h-48 overflow-y-auto"></div>
+
+            <!-- Desconto & Condições -->
+            <div class="grid grid-cols-2 gap-3 pt-2 border-t border-stone-200">
+              <div>
+                <label class="block text-xs font-semibold text-stone-700 mb-1">Desconto (R$)</label>
+                <input type="number" id="prop-discount" oninput="updateProposalPreview()" value="0" min="0" class="w-full text-sm border border-stone-300 rounded-lg px-3 py-1.5" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-stone-700 mb-1">Forma de Pagamento</label>
+                <input type="text" id="prop-payment" oninput="updateProposalPreview()" value="50% entrada + 50% na entrega (PIX)" class="w-full text-sm border border-stone-300 rounded-lg px-3 py-1.5" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-stone-700 mb-1">Observações / O que não está incluso</label>
+              <textarea id="prop-notes" oninput="updateProposalPreview()" rows="2" class="w-full text-xs border border-stone-300 rounded-lg px-3 py-2">Alterações extras além de 2 rodadas de revisão serão cobradas à parte conforme valor/hora.</textarea>
+            </div>
+
+            <div class="flex flex-wrap gap-2 pt-2">
+              <button onclick="saveProposalToHistory()" class="flex-1 py-2.5 rounded-lg bg-[#D4AF37] hover:bg-[#B59124] text-black font-bold text-xs shadow">
+                💾 Salvar Proposta
+              </button>
+              <button onclick="window.print()" class="flex-1 py-2.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-white font-bold text-xs shadow">
+                🖨️ Gerar PDF / Imprimir
+              </button>
+              <button onclick="copyProposalWhatsApp()" class="w-full py-2 rounded-lg border border-emerald-600 text-emerald-700 hover:bg-emerald-50 font-semibold text-xs">
+                📲 Copiar Resumo para WhatsApp
+              </button>
+            </div>
+          </div>
+
+          <!-- Pré-Visualização Oficial da Proposta (Direita - 7 colunas) -->
+          <div class="lg:col-span-7 space-y-4">
+            <div id="proposal-printable-area" class="bg-white rounded-xl border-2 border-[#D4AF37]/50 shadow-md overflow-hidden">
+              <!-- Cabeçalho do Documento -->
+              <div class="brand-gradient text-white p-6 border-b-2 border-[#D4AF37] flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                  <div class="w-12 h-12 rounded-full bg-black border-2 border-[#D4AF37] flex items-center justify-center">
+                    <svg viewBox="0 0 100 100" class="w-8 h-8">
+                      <circle cx="50" cy="50" r="44" fill="none" stroke="#D4AF37" stroke-width="4"/>
+                      <path d="M26 42 L50 22 L74 42" fill="none" stroke="#C81010" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+                      <path d="M50 35 L50 72 M34 53 L66 53 M24 73 Q50 69 76 73" fill="none" stroke="#C81010" stroke-width="6" stroke-linecap="round"/>
+                    </svg>
+                  </div>
+                  <div>
+                    <h3 class="font-brand text-xl font-bold text-[#D4AF37] tracking-wider">MÍDIA TUPÃ</h3>
+                    <p class="text-xs text-stone-300">Produção Audiovisual & Estratégia Digital</p>
+                  </div>
+                </div>
+                <div class="text-right">
+                  <span class="text-xs uppercase tracking-widest text-[#D4AF37] font-bold">Proposta Comercial</span>
+                  <p id="prev-date" class="text-xs text-stone-300 mt-0.5"></p>
+                </div>
+              </div>
+
+              <!-- Corpo do Documento -->
+              <div class="p-6 space-y-5">
+                <div class="flex flex-wrap justify-between gap-4 bg-stone-50 p-4 rounded-lg border border-stone-200">
+                  <div>
+                    <p class="text-[11px] uppercase text-stone-500 font-bold">Preparado para</p>
+                    <p id="prev-client" class="text-base font-bold text-stone-900">Cliente Exemplo</p>
+                    <p id="prev-contact" class="text-xs text-stone-600">A/C: Responsável</p>
+                  </div>
+                  <div class="text-right">
+                    <p class="text-[11px] uppercase text-stone-500 font-bold">Projeto</p>
+                    <p id="prev-title" class="text-sm font-bold text-stone-900">Gestão de Conteúdo & Captação Audiovisual</p>
+                    <p class="text-xs text-stone-600">Validade: <span id="prev-validity">7 dias corridos</span></p>
+                  </div>
+                </div>
+
+                <!-- Tabela de Investimento -->
+                <div>
+                  <h4 class="text-xs font-bold uppercase tracking-wider text-stone-700 mb-2">Detalhamento do Escopo & Investimento</h4>
+                  <div class="border border-stone-200 rounded-lg overflow-hidden">
+                    <table class="w-full text-left text-xs">
+                      <thead class="bg-[#111111] text-[#D4AF37]">
+                        <tr>
+                          <th class="py-2.5 px-3">Descrição do Serviço</th>
+                          <th class="py-2.5 px-3 text-center">Modalidade</th>
+                          <th class="py-2.5 px-3 text-center">Qtd/Horas</th>
+                          <th class="py-2.5 px-3 text-right">Unitário</th>
+                          <th class="py-2.5 px-3 text-right">Subtotal</th>
+                        </tr>
+                      </thead>
+                      <tbody id="prev-items-tbody" class="divide-y divide-stone-200"></tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <!-- Totais -->
+                <div class="flex justify-end">
+                  <div class="w-full sm:w-64 bg-stone-50 p-4 rounded-lg border border-stone-200 space-y-1.5 text-xs">
+                    <div class="flex justify-between text-stone-600">
+                      <span>Subtotal:</span>
+                      <span id="prev-subtotal" class="font-semibold">R$ 0,00</span>
+                    </div>
+                    <div class="flex justify-between text-emerald-700">
+                      <span>Desconto:</span>
+                      <span id="prev-discount">- R$ 0,00</span>
+                    </div>
+                    <div class="flex justify-between text-base font-bold text-stone-900 pt-2 border-t border-stone-300">
+                      <span>Investimento Total:</span>
+                      <span id="prev-total" class="text-[#C81010]">R$ 0,00</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Condições e Assinatura -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-stone-200 text-xs text-stone-600">
+                  <div>
+                    <p class="font-bold text-stone-800 mb-1">Condições de Pagamento</p>
+                    <p id="prev-payment">50% entrada + 50% na entrega (PIX)</p>
+                  </div>
+                  <div>
+                    <p class="font-bold text-stone-800 mb-1">Observações Gerais</p>
+                    <p id="prev-notes"></p>
+                  </div>
+                </div>
+
+                <div class="pt-6 mt-4 border-t border-dashed border-stone-300 flex items-center justify-between text-[11px] text-stone-500">
+                  <span>Mídia Tupã — Excelência em Posicionamento & Vídeo</span>
+                  <span>Aceite: ____/____/2026 _______________________</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Histórico de Propostas Salvas -->
+            <div class="bg-white rounded-xl border border-stone-200 p-4 shadow-sm">
+              <h3 class="font-bold text-sm text-stone-900 mb-3">Histórico de Propostas Salvas</h3>
+              <div id="saved-proposals-list" class="space-y-2"></div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- =========================================================
+       TELA 2: PORTAL EXCLUSIVO DO CLIENTE (ACESSO VIA CNPJ)
+  ========================================================= -->
+  <div id="client-portal-shell" class="hidden min-h-screen flex flex-col bg-[#111111]">
+    <!-- Topbar do Portal -->
+    <header class="border-b border-[#D4AF37]/40 bg-black px-4 sm:px-6 py-3.5">
+      <div class="max-w-6xl mx-auto flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-full bg-black border-2 border-[#D4AF37] flex items-center justify-center">
+            <svg viewBox="0 0 100 100" class="w-7 h-7">
+              <circle cx="50" cy="50" r="44" fill="none" stroke="#D4AF37" stroke-width="4"/>
+              <path d="M26 42 L50 22 L74 42" fill="none" stroke="#C81010" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M50 35 L50 72 M34 53 L66 53 M24 73 Q50 69 76 73" fill="none" stroke="#C81010" stroke-width="6" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div>
+            <span class="font-brand text-base sm:text-lg font-bold text-[#D4AF37] tracking-wider">MÍDIA TUPÃ</span>
+            <p class="text-[11px] text-stone-400">Área Exclusiva do Cliente</p>
+          </div>
+        </div>
+        <button onclick="exitClientPortal()" class="text-xs px-3 py-1.5 rounded-lg border border-stone-700 text-stone-300 hover:text-white hover:border-[#D4AF37]">
+          ← Voltar ao Painel da Agência
+        </button>
+      </div>
+    </header>
+
+    <!-- Tela de Login por CNPJ -->
+    <div id="client-login-box" class="flex-1 flex items-center justify-center p-4">
+      <div class="max-w-md w-full bg-[#191919] border border-[#D4AF37]/40 rounded-2xl p-6 sm:p-8 shadow-2xl text-white space-y-5">
+        <div class="text-center space-y-2">
+          <div class="w-16 h-16 mx-auto rounded-full bg-black border-2 border-[#D4AF37] flex items-center justify-center mb-3">
+            <svg viewBox="0 0 100 100" class="w-11 h-11">
+              <circle cx="50" cy="50" r="44" fill="none" stroke="#D4AF37" stroke-width="4"/>
+              <path d="M26 42 L50 22 L74 42" fill="none" stroke="#C81010" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M50 35 L50 72 M34 53 L66 53 M24 73 Q50 69 76 73" fill="none" stroke="#C81010" stroke-width="6" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <h2 class="font-brand text-xl font-bold text-[#D4AF37]">Acesso ao Seu Cronograma</h2>
+          <p class="text-xs text-stone-400">Digite o CNPJ cadastrado da sua empresa para visualizar seu calendário de entregas e contrato.</p>
+        </div>
+
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-stone-300 mb-1">CNPJ da Empresa</label>
+            <input type="text" id="cnpj-login-input" oninput="maskCnpjInput(this)" maxlength="18" placeholder="00.000.000/0000-00" class="w-full px-4 py-3 rounded-xl bg-black border border-stone-700 focus:border-[#D4AF37] outline-none text-white text-center text-base tracking-wider font-semibold" />
+          </div>
+          <p id="cnpj-login-error" class="hidden text-xs text-red-400 text-center font-medium"></p>
+          <button onclick="authenticateClientByCnpj()" class="w-full py-3 rounded-xl bg-[#D4AF37] hover:bg-[#B59124] text-black font-bold text-sm transition shadow-lg">
+            Acessar Meu Painel
+          </button>
+        </div>
+
+        <div class="pt-3 border-t border-stone-800 text-[11px] text-stone-400 space-y-1">
+          <p class="font-semibold text-stone-300">CNPJs de demonstração cadastrados:</p>
+          <p>• Dra. Daniele: <span class="text-[#D4AF37]">11.111.111/0001-11</span></p>
+          <p>• Saudfarma Prime: <span class="text-[#D4AF37]">22.222.222/0001-22</span></p>
+          <p>• Dra. Jaqueline: <span class="text-[#D4AF37]">33.333.333/0001-33</span></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Área Logada do Cliente -->
+    <div id="client-logged-view" class="hidden flex-1 bg-[#F6F5F2] text-stone-900 py-6 px-4 sm:px-6">
+      <div class="max-w-6xl mx-auto space-y-6">
+        <div class="bg-[#111111] text-white p-5 rounded-2xl border border-[#D4AF37]/50 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <span class="text-xs uppercase tracking-wider text-[#D4AF37] font-bold">Portal Exclusivo</span>
+            <h2 id="logged-client-name" class="font-brand text-xl sm:text-2xl font-bold mt-0.5"></h2>
+            <p id="logged-client-cnpj" class="text-xs text-stone-400 mt-0.5"></p>
+          </div>
+          <button onclick="logoutClient()" class="px-4 py-2 rounded-lg bg-stone-800 hover:bg-stone-700 text-xs text-stone-200 font-semibold">
+            Sair / Trocar CNPJ
+          </button>
+        </div>
+
+        <!-- Contrato & Escopo do Cliente -->
+        <div id="logged-client-contract" class="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm"></div>
+
+        <!-- Calendário Mensal do Cliente -->
+        <div class="bg-white rounded-2xl border border-stone-200 p-5 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-brand text-lg font-bold text-stone-900">Seu Calendário Mensal de Conteúdo</h3>
+              <p class="text-xs text-stone-500">Acompanhe em tempo real o status de cada entrega do mês</p>
+            </div>
+            <div class="flex items-center gap-3 text-xs font-medium">
+              <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> Pronto</span>
+              <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span> Em Andamento</span>
+              <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-red-600 inline-block"></span> Pendente / Não Feito</span>
+            </div>
+          </div>
+          <div id="client-portal-visual-grid" class="grid grid-cols-7 gap-1.5"></div>
+          <div class="pt-4 border-t border-stone-200">
+            <h4 class="font-bold text-sm text-stone-800 mb-3">Cronograma Detalhado</h4>
+            <div id="client-portal-list" class="space-y-2"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MODAIS ADMINISTRATIVOS
+  ========================================================= -->
+  <!-- Modal Nova/Editar Demanda -->
+  <div id="task-modal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 id="task-modal-title" class="font-brand text-lg font-bold">Nova Demanda</h3>
+        <button onclick="closeTaskModal()" class="text-stone-400 hover:text-stone-700 text-xl">&times;</button>
+      </div>
+      <input type="hidden" id="task-id" />
+      <div>
+        <label class="block text-xs font-semibold text-stone-700 mb-1">Cliente</label>
+        <select id="task-client" class="w-full text-sm border border-stone-300 rounded-lg px-3 py-2">
+          <option value="daniele">Dra. Daniele Santos</option>
+          <option value="saudfarma">Farmácia Saudfarma Prime</option>
+          <option value="jaqueline">Dra. Jaqueline Brito</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-stone-700 mb-1">Título da Entrega</label>
+        <input type="text" id="task-title" placeholder="Ex: Reels Procedimento / Carrossel Dicas" class="w-full text-sm border border-stone-300 rounded-lg px-3 py-2" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-stone-700 mb-1">Etapa</label>
+          <select id="task-stage" class="w-full text-sm border border-stone-300 rounded-lg px-3 py-2">
+            <option value="roteiro">1. Roteiro / Planejamento</option>
+            <option value="gravacao">2. Gravação / Captação</option>
+            <option value="edicao">3. Em Edição / Design</option>
+            <option value="aprovacao">4. Aguardando Aprovação</option>
+            <option value="drive">5. Subir no Drive</option>
+            <option value="concluido">6. Postado / Concluído</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-stone-700 mb-1">Prazo</label>
+          <input type="date" id="task-due" class="w-full text-sm border border-stone-300 rounded-lg px-3 py-2" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-stone-700 mb-1">Observações Operacionais</label>
+        <textarea id="task-notes" rows="2" class="w-full text-sm border border-stone-300 rounded-lg px-3 py-2"></textarea>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeTaskModal()" class="px-4 py-2 rounded-lg text-sm text-stone-600 hover:bg-stone-100">Cancelar</button>
+        <button onclick="saveTask()" class="px-4 py-2 rounded-lg bg-[#111111] text-[#D4AF37] text-sm font-bold">Salvar Demanda</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Registrar Diária Dra. Daniele -->
+  <div id="diaria-modal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="font-brand text-lg font-bold">Registrar Diária — Dra. Daniele</h3>
+        <button onclick="closeDiariaModal()" class="text-stone-400 hover:text-stone-700 text-xl">&times;</button>
+      </div>
+      <p class="text-xs text-stone-500">Contrato: 3 dias de gravação/mês sem limite de horas + upload no Drive da equipe.</p>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-stone-700 mb-1">Data da Gravação</label>
+          <input type="date" id="diaria-date" class="w-full text-sm border border-stone-300 rounded-lg px-3 py-2" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-stone-700 mb-1">Horas Gravadas</label>
+          <input type="text" id="diaria-hours" placeholder="Ex: 5h30" class="w-full text-sm border border-stone-300 rounded-lg px-3 py-2" />
+        </div>
+      </div>
+      <label class="flex items-center gap-2 text-xs font-medium text-stone-700">
+        <input type="checkbox" id="diaria-drive" class="rounded" />
+        Vídeos já subidos no Drive da equipe da Dra. Daniele
+      </label>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeDiariaModal()" class="px-4 py-2 rounded-lg text-sm text-stone-600">Cancelar</button>
+        <button onclick="saveDiaria()" class="px-4 py-2 rounded-lg bg-[#111111] text-[#D4AF37] text-sm font-bold">Registrar Diária</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Adicionar Item no Calendário -->
+  <div id="cal-item-modal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="font-brand text-lg font-bold">Nova Entrega no Calendário</h3>
+        <button onclick="closeCalendarItemModal()" class="text-stone-400 hover:text-stone-700 text-xl">&times;</button>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-stone-700 mb-1">Cliente</label>
+        <select id="cal-item-client" class="w-full text-sm border border-stone-300 rounded-lg px-3 py-2">
+          <option value="daniele">Dra. Daniele Santos</option>
+          <option value="saudfarma">Farmácia Saudfarma Prime</option>
+          <option value="jaqueline">Dra. Jaqueline Brito</option>
+        </select>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-stone-700 mb-1">Dia do Mês</label>
+          <input type="number" id="cal-item-day" min="1" max="31" value="15" class="w-full text-sm border border-stone-300 rounded-lg px-3 py-2" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-stone-700 mb-1">Status Inicial</label>
+          <select id="cal-item-status" class="w-full text-sm border border-stone-300 rounded-lg px-3 py-2">
+            <option value="andamento">Amarelo — Em Andamento</option>
+            <option value="pronto">Verde — Pronto</option>
+            <option value="nao_feito">Vermelho — Não Feito</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-stone-700 mb-1">Conteúdo / Formato</label>
+        <input type="text" id="cal-item-title" placeholder="Ex: Reels Ofertas da Semana" class="w-full text-sm border border-stone-300 rounded-lg px-3 py-2" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeCalendarItemModal()" class="px-4 py-2 rounded-lg text-sm text-stone-600">Cancelar</button>
+        <button onclick="saveCalendarItem()" class="px-4 py-2 rounded-lg bg-[#111111] text-[#D4AF37] text-sm font-bold">Adicionar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       JAVASCRIPT + SUPABASE INTEGRATION
+  ========================================================= -->
+  <script>
+    // Suas chaves oficiais do Supabase já configuradas:
+    const SUPABASE_URL = 'https://swnznrtxohnewtoixxqu.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_KVAFWGldkixw0eOyKnYkbQ_lsjUcpVG';
+
+    let supabaseClient = null;
+    if (window.supabase && SUPABASE_URL && SUPABASE_ANON_KEY) {
+      supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    }
+
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    const STAGES = [
+      { id: 'roteiro', label: '1. Roteiro & Planejamento', badge: 'bg-stone-200 text-stone-800' },
+      { id: 'gravacao', label: '2. Gravação & Captação', badge: 'bg-amber-100 text-amber-900' },
+      { id: 'edicao', label: '3. Em Edição & Design', badge: 'bg-blue-100 text-blue-900' },
+      { id: 'aprovacao', label: '4. Aguardando Aprovação', badge: 'bg-purple-100 text-purple-900' },
+      { id: 'drive', label: '5. Subir no Drive', badge: 'bg-orange-100 text-orange-900' },
+      { id: 'concluido', label: '6. Postado / Concluído', badge: 'bg-emerald-100 text-emerald-900' }
+    ];
+
+    const DEFAULT_STATE = {
+      clients: {
+        daniele: {
+          id: 'daniele',
+          name: 'Dra. Daniele Santos',
+          cnpj: '11.111.111/0001-11',
+          tag: 'Diárias de Gravação (3x/mês)',
+          contractStatus: 'Renovado boca a boca — Assinatura Pendente',
+          contractSigned: false,
+          profileNote: 'Cliente há +1 ano • Atenção redobrada',
+          scopeIncluded: [
+            '3 dias de gravação presencial no mês (sem limite de horas por diária)',
+            'Captação dos roteiros produzidos pela equipe da Dra. Daniele',
+            'Upload de todos os vídeos gravados diretamente no Drive da equipe dela'
+          ],
+          scopeExcluded: [
+            'Criação de roteiros e calendário editorial (feito pela equipe dela)',
+            'Edição de vídeos e postagem nas redes sociais'
+          ],
+          finalDelivery: 'Arquivos brutos organizados no Google Drive da equipe da Dra. Daniele.'
+        },
+        saudfarma: {
+          id: 'saudfarma',
+          name: 'Farmácia Saudfarma Prime (Rodrigo)',
+          cnpj: '22.222.222/0001-22',
+          tag: 'Full Service • 3 Posts/Semana + Tráfego',
+          contractStatus: 'Contrato Ativo (+1 ano) — Maior Ticket',
+          contractSigned: true,
+          profileNote: 'Cliente parceiro • Fluxo ágil',
+          scopeIncluded: [
+            '3 posts completos por semana (Calendário, Roteiros, Gravação e Edição)',
+            'Gravação sob demanda de vídeos extras para a equipe de Tráfego Pago',
+            'Envio para aprovação no grupo, programação/postagem e upload total no Drive'
+          ],
+          scopeExcluded: [
+            'Edição dos vídeos avulsos solicitados pela equipe de tráfego (entregues brutos no Drive)'
+          ],
+          finalDelivery: 'Posts aprovados no grupo, publicados/programados e 100% dos vídeos no Drive para o tráfego pago.'
+        },
+        jaqueline: {
+          id: 'jaqueline',
+          name: 'Dra. Jaqueline Brito',
+          cnpj: '33.333.333/0001-33',
+          tag: '2 Posts/Semana (1 Reels + 1 Carrossel)',
+          contractStatus: 'Renovado há 1 ano — Assinatura Pendente',
+          contractSigned: false,
+          profileNote: 'Indicação Dra. Daniele • Implantar aprovação prévia',
+          scopeIncluded: [
+            '1 Reels estilo Short por semana (edição a partir dos vídeos enviados por ela)',
+            '1 Carrossel por semana (criação de copy + design completo)',
+            'Planejamento de calendário, envio para aprovação e programação dos posts'
+          ],
+          scopeExcluded: [
+            'Captação presencial de vídeos (ela grava e envia os arquivos)'
+          ],
+          finalDelivery: 'Reels e Carrossel aprovados previamente e programados no perfil.'
+        }
+      },
+      diariasDaniele: [
+        { id: 1, date: '2026-12-04', hours: '6h00', driveUploaded: true },
+        { id: 2, date: '2026-12-11', hours: '5h30', driveUploaded: false }
+      ],
+      weeklyChecklist: [
+        { id: 'sf-1', client: 'Saudfarma Prime', label: 'Post 1/3 da semana (Aprovado + Postado + Drive)', done: true },
+        { id: 'sf-2', client: 'Saudfarma Prime', label: 'Post 2/3 da semana (Aprovado + Postado + Drive)', done: false },
+        { id: 'sf-3', client: 'Saudfarma Prime', label: 'Post 3/3 da semana (Aprovado + Postado + Drive)', done: false },
+        { id: 'jq-1', client: 'Dra. Jaqueline Brito', label: 'Reels Short semanal (Editado + Aprovado + Programado)', done: true },
+        { id: 'jq-2', client: 'Dra. Jaqueline Brito', label: 'Carrossel semanal (Copy + Design + Aprovado + Programado)', done: false }
+      ],
+      trafficQueue: [
+        { id: 101, title: 'Vídeo Oferta Vitaminas (Pedido Gestor Tráfego)', recorded: true, driveUploaded: false },
+        { id: 102, title: 'Chamada Entrega Rápida Bairro', recorded: false, driveUploaded: false }
+      ],
+      tasks: [
+        { id: 1, client: 'daniele', title: 'Subir vídeos da 2ª diária no Drive da equipe', stage: 'drive', due: '2026-12-15', notes: 'Pasta Dezembro - Dra. Daniele' },
+        { id: 2, client: 'saudfarma', title: 'Reels Institucional + Ofertas Semana', stage: 'aprovacao', due: '2026-12-16', notes: 'Enviar no grupo do Rodrigo para liberar' },
+        { id: 3, client: 'jaqueline', title: 'Carrossel Mitos e Verdades + Reels Short', stage: 'edicao', due: '2026-12-17', notes: 'Mandar para aprovação antes de agendar' }
+      ],
+      calendarItems: [
+        { id: 201, client: 'daniele', day: 4, title: 'Diária Gravação #1 (Sem limite horas)', status: 'pronto' },
+        { id: 202, client: 'daniele', day: 11, title: 'Diária Gravação #2 + Upload Drive', status: 'andamento' },
+        { id: 203, client: 'daniele', day: 18, title: 'Diária Gravação #3', status: 'nao_feito' },
+        { id: 204, client: 'saudfarma', day: 7, title: 'Reels + Carrossel Farmácia', status: 'pronto' },
+        { id: 205, client: 'saudfarma', day: 14, title: 'Vídeo Ofertas + Vídeos Tráfego Pago', status: 'andamento' },
+        { id: 206, client: 'saudfarma', day: 21, title: 'Campanha Natal Saudfarma', status: 'nao_feito' },
+        { id: 207, client: 'jaqueline', day: 9, title: '1 Reels Short + 1 Carrossel', status: 'pronto' },
+        { id: 208, client: 'jaqueline', day: 16, title: '1 Reels Short + 1 Carrossel (Aprovação)', status: 'andamento' }
+      ],
+      proposals: []
+    };
+
+    let state = JSON.parse(localStorage.getItem('midia_tupa_state_v1')) || DEFAULT_STATE;
+    let currentCalendarClient = 'all';
+    let currentProposalItems = [
+      { id: 1, desc: 'Captação Audiovisual Externa (Diária)', unitType: 'hora', qty: 4, rate: 150 },
+      { id: 2, desc: 'Edição de Reels Dinâmicos com Legenda', unitType: 'entrega', qty: 4, rate: 120 }
+    ];
+
+    // =========================================================
+    // SINCRONIZAÇÃO COM SUPABASE + LOCALSTORAGE
+    // =========================================================
+    async function loadStateFromCloud() {
+      const badge = document.getElementById('sync-badge');
+      if (!supabaseClient) return;
+      try {
+        const { data, error } = await supabaseClient
+          .from('agencia_estado')
+          .select('dados')
+          .eq('id', 'principal')
+          .maybeSingle();
+
+        if (error) throw error;
+        if (data && data.dados) {
+          state = { ...DEFAULT_STATE, ...data.dados };
+          localStorage.setItem('midia_tupa_state_v1', JSON.stringify(state));
+          renderAll();
+        } else {
+          await saveState();
+        }
+        badge.textContent = '● Sincronizado (Supabase)';
+      } catch (err) {
+        console.warn('Modo local ativo:', err.message);
+        badge.textContent = '● Modo Local (Salvo no Navegador)';
+        badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-amber-950 text-amber-300 border border-amber-700 font-medium';
+      }
+    }
+
+    async function saveState() {
+      localStorage.setItem('midia_tupa_state_v1', JSON.stringify(state));
+      if (!supabaseClient) return;
+      try {
+        await supabaseClient
+          .from('agencia_estado')
+          .upsert({ id: 'principal', dados: state, atualizado_em: new Date().toISOString() });
+      } catch (err) {
+        console.error('Erro ao salvar no Supabase:', err);
+      }
+    }
+
+    // =========================================================
+    // NAVEGAÇÃO ENTRE ABAS
+    // =========================================================
+    function setAdminTab(tab) {
+      ['dashboard', 'kanban', 'calendar', 'contracts', 'proposals'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`nav-${t}`);
+        if (t === tab) {
+          btn.classList.add('tab-active');
+          btn.classList.remove('text-stone-300');
+        } else {
+          btn.classList.remove('tab-active');
+          btn.classList.add('text-stone-300');
+        }
+      });
+      renderAll();
+    }
+
+    // =========================================================
+    // RENDERIZAÇÃO GERAL (DASHBOARD, KANBAN, CALENDÁRIO, CONTRATOS)
+    // =========================================================
+    function renderAll() {
+      renderKPIs();
+      renderClientCards();
+      renderWeeklyChecklist();
+      renderTrafficQueue();
+      renderKanban();
+      renderCalendarSection();
+      renderContracts();
+      renderProposalBuilder();
+      renderSavedProposals();
+    }
+
+    function renderKPIs() {
+      const activeTasks = state.tasks.filter(t => t.stage !== 'concluido').length;
+      const pendingContracts = Object.values(state.clients).filter(c => !c.contractSigned).length;
+      const calDone = state.calendarItems.filter(i => i.status === 'pronto').length;
+      const calTotal = state.calendarItems.length || 1;
+      const pct = Math.round((calDone / calTotal) * 100);
+
+      document.getElementById('kpi-container').innerHTML = `
+        <div class="bg-white p-4 rounded-xl border border-stone-200 shadow-sm">
+          <p class="text-xs text-stone-500 font-medium">Demandas em Produção</p>
+          <p class="text-2xl font-bold text-stone-900 mt-1">${activeTasks}</p>
+          <p class="text-[11px] text-stone-400 mt-1">No fluxo vertical</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-stone-200 shadow-sm">
+          <p class="text-xs text-stone-500 font-medium">Diárias Dra. Daniele</p>
+          <p class="text-2xl font-bold text-stone-900 mt-1">${state.diariasDaniele.length} / 3</p>
+          <p class="text-[11px] text-amber-700 font-medium mt-1">Sem limite de horas</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-stone-200 shadow-sm">
+          <p class="text-xs text-stone-500 font-medium">Calendário Mensal</p>
+          <p class="text-2xl font-bold text-emerald-700 mt-1">${pct}%</p>
+          <p class="text-[11px] text-stone-400 mt-1">${calDone} de ${state.calendarItems.length} entregas prontas</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-red-200 shadow-sm">
+          <p class="text-xs text-red-700 font-semibold">Contratos Pendentes</p>
+          <p class="text-2xl font-bold text-[#C81010] mt-1">${pendingContracts}</p>
+          <p class="text-[11px] text-stone-500 mt-1">Renovados boca a boca</p>
+        </div>
+      `;
+    }
+
+    function renderClientCards() {
+      const grid = document.getElementById('clients-cards-grid');
+      const daniCount = state.diariasDaniele.length;
+
+      grid.innerHTML = Object.values(state.clients).map(c => {
+        const badgeContract = c.contractSigned
+          ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">✔ Contrato Assinado</span>`
+          : `<span class="text-[11px] px-2 py-0.5 rounded-full bg-red-100 text-[#C81010] font-semibold">⚠ Assinatura Pendente</span>`;
+
+        let extraWidget = '';
+        if (c.id === 'daniele') {
+          extraWidget = `
+            <div class="mt-3 pt-3 border-t border-stone-100 space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold text-stone-700">Diárias no Mês: ${daniCount}/3</span>
+                <button onclick="openDiariaModal()" class="px-2.5 py-1 rounded bg-[#111111] text-[#D4AF37] font-semibold">+ Registrar Diária</button>
+              </div>
+              <div class="space-y-1">
+                ${state.diariasDaniele.map(d => `
+                  <div class="flex items-center justify-between text-[11px] bg-stone-50 px-2.5 py-1.5 rounded border border-stone-200">
+                    <span>📅 ${d.date} (${d.hours})</span>
+                    <button onclick="toggleDiariaDrive(${d.id})" class="px-2 py-0.5 rounded font-semibold ${d.driveUploaded ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">
+                      ${d.driveUploaded ? '✔ No Drive Equipe' : 'Subir no Drive'}
+                    </button>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="bg-white rounded-xl border ${c.contractSigned ? 'border-stone-200' : 'border-red-300'} p-5 shadow-sm flex flex-col justify-between">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-[#B59124]">${c.tag}</span>
+                  <h3 class="font-bold text-base text-stone-900 mt-0.5">${c.name}</h3>
+                </div>
+                ${badgeContract}
+              </div>
+              <p class="text-xs text-stone-500 mt-1">${c.profileNote}</p>
+              <ul class="mt-3 space-y-1 text-xs text-stone-700">
+                ${c.scopeIncluded.map(item => `<li>• ${item}</li>`).join('')}
+              </ul>
+              ${extraWidget}
+            </div>
+            <div class="mt-4 pt-3 border-t border-stone-100 flex items-center justify-between text-xs">
+              <span class="text-stone-400">CNPJ: ${c.cnpj}</span>
+              <button onclick="previewClientPortal('${c.cnpj}')" class="text-[#B59124] hover:underline font-bold">
+                Ver Portal →
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderWeeklyChecklist() {
+      const container = document.getElementById('weekly-checklist-container');
+      container.innerHTML = state.weeklyChecklist.map(item => `
+        <label class="flex items-center justify-between p-2.5 rounded-lg border ${item.done ? 'bg-emerald-50/60 border-emerald-200' : 'bg-stone-50 border-stone-200'} cursor-pointer">
+          <div class="flex items-center gap-2.5">
+            <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleWeeklyItem('${item.id}')" class="w-4 h-4 accent-black" />
+            <div>
+              <p class="text-xs font-semibold ${item.done ? 'line-through text-stone-400' : 'text-stone-800'}">${item.label}</p>
+              <p class="text-[11px] text-stone-500">${item.client}</p>
+            </div>
+          </div>
+          <span class="text-[11px] font-bold ${item.done ? 'text-emerald-700' : 'text-amber-700'}">${item.done ? 'Concluído' : 'Pendente'}</span>
+        </label>
+      `).join('');
+    }
+
+    function renderTrafficQueue() {
+      const container = document.getElementById('traffic-queue-container');
+      container.innerHTML = state.trafficQueue.map(item => `
+        <div class="p-3 rounded-lg border border-stone-200 bg-stone-50 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p class="text-xs font-bold text-stone-800">${item.title}</p>
+            <p class="text-[11px] text-stone-500">Entrega bruta (sem edição) no Drive</p>
+          </div>
+          <div class="flex items-center gap-1.5 text-[11px]">
+            <button onclick="toggleTrafficFlag(${item.id}, 'recorded')" class="px-2 py-1 rounded font-semibold ${item.recorded ? 'bg-emerald-100 text-emerald-800' : 'bg-white border border-stone-300 text-stone-700'}">
+              ${item.recorded ? '✔ Gravado' : 'Marcar Gravado'}
+            </button>
+            <button onclick="toggleTrafficFlag(${item.id}, 'driveUploaded')" class="px-2 py-1 rounded font-semibold ${item.driveUploaded ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-900'}">
+              ${item.driveUploaded ? '✔ No Drive' : 'Subir Drive'}
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================
+    // KANBAN 100% VERTICAL
+    // =========================================================
+    function renderKanban() {
+      const filter = document.getElementById('kanban-client-filter').value;
+      const container = document.getElementById('vertical-kanban-container');
+
+      container.innerHTML = STAGES.map((stage, stageIdx) => {
+        const tasksInStage = state.tasks.filter(t => t.stage === stage.id && (filter === 'all' || t.client === filter));
+        return `
+          <div class="bg-white rounded-xl border border-stone-200 shadow-sm overflow-hidden">
+            <div class="px-4 py-3 bg-stone-50 border-b border-stone-200 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${stage.badge}">${stage.label}</span>
+                <span class="text-xs text-stone-500 font-semibold">(${tasksInStage.length})</span>
+              </div>
+            </div>
+            <div class="p-3 space-y-2">
+              ${tasksInStage.length === 0 ? `<p class="text-xs text-stone-400 italic py-2 px-1">Nenhuma demanda nesta etapa.</p>` : ''}
+              ${tasksInStage.map(task => {
+                const clientObj = state.clients[task.client];
+                return `
+                  <div class="p-3 rounded-lg border border-stone-200 hover:border-[#D4AF37] bg-white flex flex-wrap items-center justify-between gap-3 transition">
+                    <div>
+                      <div class="flex items-center gap-2">
+                        <span class="text-[11px] font-bold uppercase text-[#B59124]">${clientObj ? clientObj.name : task.client}</span>
+                        ${task.due ? `<span class="text-[11px] text-stone-400">• Prazo: ${task.due}</span>` : ''}
+                      </div>
+                      <p class="text-sm font-bold text-stone-900">${task.title}</p>
+                      ${task.notes ? `<p class="text-xs text-stone-500 mt-0.5">${task.notes}</p>` : ''}
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      ${stageIdx > 0 ? `<button onclick="moveTaskStage(${task.id}, -1)" class="px-2.5 py-1 rounded border border-stone-300 text-xs hover:bg-stone-100">↑ Voltar</button>` : ''}
+                      ${stageIdx < STAGES.length - 1 ? `<button onclick="moveTaskStage(${task.id}, 1)" class="px-2.5 py-1 rounded bg-[#111111] text-[#D4AF37] text-xs font-semibold hover:bg-stone-800">Avançar ↓</button>` : ''}
+                      <button onclick="deleteTask(${task.id})" class="px-2 py-1 rounded text-xs text-red-600 hover:bg-red-50">Excluir</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================
+    // CALENDÁRIO VISUAL + CRONOGRAMA CONECTADO
+    // =========================================================
+    function setCalendarClientTab(clientId) {
+      currentCalendarClient = clientId;
+      document.querySelectorAll('.cal-client-tab').forEach(btn => {
+        btn.className = 'cal-client-tab px-3 py-2 bg-white text-stone-700 hover:bg-stone-50';
+      });
+      const activeBtn = document.getElementById(`cal-tab-${clientId}`);
+      if (activeBtn) {
+        activeBtn.className = 'cal-client-tab px-3 py-2 bg-[#111111] text-[#D4AF37]';
+      }
+      renderCalendarSection();
+    }
+
+    function renderCalendarSection() {
+      const now = new Date();
+      const monthName = now.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+      document.getElementById('calendar-month-title').textContent = monthName.charAt(0).toUpperCase() + monthName.slice(1);
+
+      const items = state.calendarItems.filter(i => currentCalendarClient === 'all' || i.client === currentCalendarClient);
+      const total = items.length;
+      const done = items.filter(i => i.status === 'pronto').length;
+      const doing = items.filter(i => i.status === 'andamento').length;
+      const notDone = items.filter(i => i.status === 'nao_feito').length;
+
+      document.getElementById('calendar-stats-bar').innerHTML = `
+        <div class="bg-white p-3 rounded-xl border border-stone-200"><p class="text-[11px] text-stone-500">Total Entregas</p><p class="text-xl font-bold">${total}</p></div>
+        <div class="bg-emerald-50 p-3 rounded-xl border border-emerald-200"><p class="text-[11px] text-emerald-700 font-semibold">Pronto (Verde)</p><p class="text-xl font-bold text-emerald-800">${done}</p></div>
+        <div class="bg-amber-50 p-3 rounded-xl border border-amber-200"><p class="text-[11px] text-amber-800 font-semibold">Em Andamento (Amarelo)</p><p class="text-xl font-bold text-amber-900">${doing}</p></div>
+        <div class="bg-red-50 p-3 rounded-xl border border-red-200"><p class="text-[11px] text-red-700 font-semibold">Não Feito (Vermelho)</p><p class="text-xl font-bold text-red-800">${notDone}</p></div>
+      `;
+
+      // Grade do mês (31 dias)
+      const grid = document.getElementById('visual-month-grid');
+      let cellsHtml = '';
+      for (let d = 1; d <= 31; d++) {
+        const dayItems = items.filter(i => Number(i.day) === d);
+        cellsHtml += `
+          <div class="min-h-[78px] p-1.5 rounded-lg border border-stone-200 bg-stone-50/70 flex flex-col justify-between">
+            <span class="text-[11px] font-bold text-stone-500">${d}</span>
+            <div class="space-y-1 mt-1">
+              ${dayItems.map(item => {
+                const colorClass = item.status === 'pronto'
+                  ? 'bg-emerald-500 text-white'
+                  : item.status === 'andamento'
+                    ? 'bg-amber-400 text-stone-950'
+                    : 'bg-red-600 text-white';
+                return `
+                  <button onclick="cycleCalendarStatus(${item.id})" title="Clique para alternar status" class="w-full text-left text-[10px] leading-tight px-1.5 py-1 rounded font-semibold truncate block ${colorClass}">
+                    ${item.title}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+      grid.innerHTML = cellsHtml;
+
+      // Cronograma Detalhado Abaixo (Conectado)
+      const listContainer = document.getElementById('calendar-list-container');
+      const sorted = [...items].sort((a, b) => a.day - b.day);
+      listContainer.innerHTML = sorted.map(item => {
+        const clientName = state.clients[item.client]?.name || item.client;
+        return `
+          <div class="p-3 rounded-xl border border-stone-200 flex flex-wrap items-center justify-between gap-3 bg-stone-50/50">
+            <div class="flex items-center gap-3">
+              <span class="w-9 h-9 rounded-lg bg-[#111111] text-[#D4AF37] font-bold text-xs flex items-center justify-center shrink-0">
+                Dia ${item.day}
+              </span>
+              <div>
+                <p class="text-xs font-bold text-stone-900">${item.title}</p>
+                <p class="text-[11px] text-stone-500">${clientName}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 text-xs">
+              <button onclick="setCalendarItemStatus(${item.id}, 'pronto')" class="px-2.5 py-1 rounded font-semibold ${item.status === 'pronto' ? 'bg-emerald-600 text-white' : 'bg-white border border-stone-300 text-stone-600'}">Pronto</button>
+              <button onclick="setCalendarItemStatus(${item.id}, 'andamento')" class="px-2.5 py-1 rounded font-semibold ${item.status === 'andamento' ? 'bg-amber-400 text-black' : 'bg-white border border-stone-300 text-stone-600'}">Andamento</button>
+              <button onclick="setCalendarItemStatus(${item.id}, 'nao_feito')" class="px-2.5 py-1 rounded font-semibold ${item.status === 'nao_feito' ? 'bg-red-600 text-white' : 'bg-white border border-stone-300 text-stone-600'}">Não Feito</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function cycleCalendarStatus(id) {
+      const order = ['nao_feito', 'andamento', 'pronto'];
+      const item = state.calendarItems.find(i => i.id === id);
+      if (!item) return;
+      const next = order[(order.indexOf(item.status) + 1) % order.length];
+      item.status = next;
+      saveState();
+      renderAll();
+    }
+
+    function setCalendarItemStatus(id, status) {
+      const item = state.calendarItems.find(i => i.id === id);
+      if (!item) return;
+      item.status = status;
+      saveState();
+      renderAll();
+    }
+
+    async function handleCalendarPdfUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      try {
+        const buffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+        let fullText = '';
+        for (let p = 1; p <= pdf.numPages; p++) {
+          const page = await pdf.getPage(p);
+          const content = await page.getTextContent();
+          fullText += content.items.map(i => i.str).join(' ') + '\n';
+        }
+        const targetClient = currentCalendarClient === 'all' ? 'saudfarma' : currentCalendarClient;
+        const lines = fullText.split(/\n|\.|;/).map(l => l.trim()).filter(l => l.length > 8).slice(0, 8);
+        lines.forEach((line, idx) => {
+          state.calendarItems.push({
+            id: Date.now() + idx,
+            client: targetClient,
+            day: Math.min(28, (idx + 1) * 3),
+            title: line.slice(0, 48),
+            status: 'nao_feito'
+          });
+        });
+        saveState();
+        renderAll();
+        alert(`PDF importado! ${lines.length} entregas adicionadas ao calendário.`);
+      } catch (e) {
+        alert('Não foi possível ler o PDF automaticamente. Você pode adicionar as datas manualmente no botão "+ Adicionar Data".');
+      }
+    }
+
+    // =========================================================
+    // CONTRATOS & CNPJs
+    // =========================================================
+    function renderContracts() {
+      const grid = document.getElementById('contracts-grid');
+      grid.innerHTML = Object.values(state.clients).map(c => `
+        <div class="bg-white rounded-xl border border-stone-200 p-5 shadow-sm space-y-4">
+          <div class="flex items-start justify-between">
+            <div>
+              <h3 class="font-bold text-base text-stone-900">${c.name}</h3>
+              <p class="text-xs text-stone-500">${c.contractStatus}</p>
+            </div>
+            <button onclick="toggleContractSigned('${c.id}')" class="text-xs px-2.5 py-1 rounded-full font-bold ${c.contractSigned ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">
+              ${c.contractSigned ? '✔ Assinado' : '⚠ Não Assinado'}
+            </button>
+          </div>
+
+          <div class="bg-stone-50 p-3 rounded-lg border border-stone-200">
+            <label class="block text-[11px] font-bold uppercase text-stone-600 mb-1">CNPJ para Acesso no Portal</label>
+            <div class="flex gap-2">
+              <input type="text" value="${c.cnpj}" onchange="updateClientCnpj('${c.id}', this.value)" class="flex-1 text-xs font-semibold border border-stone-300 rounded px-2.5 py-1.5 bg-white" />
+              <button onclick="previewClientPortal('${c.cnpj}')" class="px-2.5 py-1.5 rounded bg-[#111111] text-[#D4AF37] text-xs font-bold">Testar</button>
+            </div>
+          </div>
+
+          <div class="space-y-2 text-xs">
+            <div>
+              <p class="font-bold text-emerald-800">✔ No Escopo Contratado:</p>
+              <ul class="mt-1 space-y-1 text-stone-700">
+                ${c.scopeIncluded.map(i => `<li>• ${i}</li>`).join('')}
+              </ul>
+            </div>
+            <div>
+              <p class="font-bold text-red-800">✖ Fora do Escopo:</p>
+              <ul class="mt-1 space-y-1 text-stone-600">
+                ${c.scopeExcluded.map(i => `<li>• ${i}</li>`).join('')}
+              </ul>
+            </div>
+            <div class="pt-2 border-t border-stone-100">
+              <p class="font-bold text-stone-800">📦 Entrega Final:</p>
+              <p class="text-stone-600 mt-0.5">${c.finalDelivery}</p>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function updateClientCnpj(clientId, newCnpj) {
+      state.clients[clientId].cnpj = newCnpj.trim();
+      saveState();
+      renderAll();
+    }
+
+    function toggleContractSigned(clientId) {
+      state.clients[clientId].contractSigned = !state.clients[clientId].contractSigned;
+      state.clients[clientId].contractStatus = state.clients[clientId].contractSigned
+        ? 'Contrato Renovado & Assinado'
+        : 'Renovado boca a boca — Assinatura Pendente';
+      saveState();
+      renderAll();
+    }
+
+    // =========================================================
+    // GERADOR DE PROPOSTAS & ORÇAMENTOS
+    // =========================================================
+    function addProposalItem() {
+      const desc = document.getElementById('item-desc').value.trim();
+      const unitType = document.getElementById('item-unit-type').value;
+      const qty = parseFloat(document.getElementById('item-qty').value) || 1;
+      const rate = parseFloat(document.getElementById('item-rate').value) || 0;
+
+      if (!desc) {
+        alert('Digite a descrição do serviço.');
+        return;
+      }
+      currentProposalItems.push({ id: Date.now(), desc, unitType, qty, rate });
+      document.getElementById('item-desc').value = '';
+      renderProposalBuilder();
+    }
+
+    function removeProposalItem(id) {
+      currentProposalItems = currentProposalItems.filter(i => i.id !== id);
+      renderProposalBuilder();
+    }
+
+    function formatBRL(val) {
+      return val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function renderProposalBuilder() {
+      const list = document.getElementById('proposal-builder-items');
+      list.innerHTML = currentProposalItems.map(item => `
+        <div class="flex items-center justify-between p-2 rounded-lg bg-stone-50 border border-stone-200 text-xs">
+          <div>
+            <p class="font-bold text-stone-800">${item.desc}</p>
+            <p class="text-stone-500">${item.qty}x (${item.unitType}) • ${formatBRL(item.rate)}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-stone-900">${formatBRL(item.qty * item.rate)}</span>
+            <button onclick="removeProposalItem(${item.id})" class="text-red-600 font-bold px-1.5">&times;</button>
+          </div>
+        </div>
+      `).join('');
+      updateProposalPreview();
+    }
+
+    function updateProposalPreview() {
+      document.getElementById('prev-date').textContent = new Date().toLocaleDateString('pt-BR');
+      document.getElementById('prev-client').textContent = document.getElementById('prop-client-name').value || 'Cliente / Empresa';
+      document.getElementById('prev-contact').textContent = 'A/C: ' + (document.getElementById('prop-contact-name').value || 'Responsável');
+      document.getElementById('prev-title').textContent = document.getElementById('prop-title').value || 'Proposta de Serviços';
+      document.getElementById('prev-validity').textContent = document.getElementById('prop-validity').value || '7 dias';
+      document.getElementById('prev-payment').textContent = document.getElementById('prop-payment').value || '';
+      document.getElementById('prev-notes').textContent = document.getElementById('prop-notes').value || '';
+
+      const unitLabels = { hora: 'Por Hora', entrega: 'Por Entrega', pacote: 'Pacote Mensal' };
+      const tbody = document.getElementById('prev-items-tbody');
+      let subtotal = 0;
+
+      tbody.innerHTML = currentProposalItems.map(item => {
+        const lineTotal = item.qty * item.rate;
+        subtotal += lineTotal;
+        return `
+          <tr>
+            <td class="py-2.5 px-3 font-medium text-stone-900">${item.desc}</td>
+            <td class="py-2.5 px-3 text-center text-stone-600">${unitLabels[item.unitType] || item.unitType}</td>
+            <td class="py-2.5 px-3 text-center">${item.qty}${item.unitType === 'hora' ? 'h' : ''}</td>
+            <td class="py-2.5 px-3 text-right">${formatBRL(item.rate)}</td>
+            <td class="py-2.5 px-3 text-right font-bold text-stone-900">${formatBRL(lineTotal)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const discount = parseFloat(document.getElementById('prop-discount').value) || 0;
+      const total = Math.max(0, subtotal - discount);
+
+      document.getElementById('prev-subtotal').textContent = formatBRL(subtotal);
+      document.getElementById('prev-discount').textContent = '- ' + formatBRL(discount);
+      document.getElementById('prev-total').textContent = formatBRL(total);
+    }
+
+    function saveProposalToHistory() {
+      const clientName = document.getElementById('prop-client-name').value.trim() || 'Cliente sem nome';
+      const title = document.getElementById('prop-title').value.trim();
+      const discount = parseFloat(document.getElementById('prop-discount').value) || 0;
+      const subtotal = currentProposalItems.reduce((acc, i) => acc + i.qty * i.rate, 0);
+      const total = Math.max(0, subtotal - discount);
+
+      state.proposals.unshift({
+        id: Date.now(),
+        date: new Date().toLocaleDateString('pt-BR'),
+        clientName,
+        title,
+        total,
+        status: 'Enviada',
+        items: [...currentProposalItems]
+      });
+      saveState();
+      renderSavedProposals();
+      alert('Proposta salva no histórico!');
+    }
+
+    function renderSavedProposals() {
+      const container = document.getElementById('saved-proposals-list');
+      if (!state.proposals || state.proposals.length === 0) {
+        container.innerHTML = `<p class="text-xs text-stone-400">Nenhuma proposta salva ainda.</p>`;
+        return;
+      }
+      container.innerHTML = state.proposals.map(p => `
+        <div class="p-3 rounded-lg border border-stone-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div>
+            <p class="font-bold text-stone-900">${p.clientName} — ${p.title}</p>
+            <p class="text-stone-500">Data: ${p.date} • Valor: <strong class="text-stone-900">${formatBRL(p.total)}</strong></p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select onchange="updateProposalStatus(${p.id}, this.value)" class="border border-stone-300 rounded px-2 py-1 text-xs font-semibold">
+              <option value="Enviada" ${p.status === 'Enviada' ? 'selected' : ''}>Enviada</option>
+              <option value="Aprovada" ${p.status === 'Aprovada' ? 'selected' : ''}>✔ Aprovada</option>
+              <option value="Recusada" ${p.status === 'Recusada' ? 'selected' : ''}>Recusada</option>
+            </select>
+            <button onclick="deleteProposal(${p.id})" class="text-red-600 hover:underline">Excluir</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function updateProposalStatus(id, status) {
+      const p = state.proposals.find(x => x.id === id);
+      if (p) {
+        p.status = status;
+        saveState();
+      }
+    }
+
+    function deleteProposal(id) {
+      state.proposals = state.proposals.filter(x => x.id !== id);
+      saveState();
+      renderSavedProposals();
+    }
+
+    function resetProposalForm() {
+      document.getElementById('prop-client-name').value = '';
+      document.getElementById('prop-contact-name').value = '';
+      document.getElementById('prop-discount').value = '0';
+      currentProposalItems = [];
+      renderProposalBuilder();
+    }
+
+    function copyProposalWhatsApp() {
+      const client = document.getElementById('prop-client-name').value || 'Cliente';
+      const title = document.getElementById('prop-title').value;
+      const total = document.getElementById('prev-total').textContent;
+      const lines = currentProposalItems.map(i => `• ${i.desc} (${i.qty}x): ${formatBRL(i.qty * i.rate)}`).join('\n');
+      const text = `*PROPOSTA COMERCIAL — MÍDIA TUPÃ*\n\nOlá, *${client}*! Segue o resumo do orçamento para *${title}*:\n\n${lines}\n\n*Investimento Total:* ${total}\n_Validade: ${document.getElementById('prop-validity').value}_`;
+      navigator.clipboard.writeText(text);
+      alert('Resumo copiado! Basta colar no WhatsApp do cliente.');
+    }
+
+    // =========================================================
+    // PORTAL DO CLIENTE (ACESSO VIA CNPJ)
+    // =========================================================
+    function switchToClientPortal() {
+      document.getElementById('admin-shell').classList.add('hidden');
+      document.getElementById('client-portal-shell').classList.remove('hidden');
+      document.getElementById('client-login-box').classList.remove('hidden');
+      document.getElementById('client-logged-view').classList.add('hidden');
+    }
+
+    function exitClientPortal() {
+      document.getElementById('client-portal-shell').classList.add('hidden');
+      document.getElementById('admin-shell').classList.remove('hidden');
+    }
+
+    function previewClientPortal(cnpj) {
+      switchToClientPortal();
+      document.getElementById('cnpj-login-input').value = cnpj;
+      authenticateClientByCnpj();
+    }
+
+    function maskCnpjInput(input) {
+      let v = input.value.replace(/\D/g, '');
+      v = v.replace(/^(\d{2})(\d)/, '$1.$2');
+      v = v.replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3');
+      v = v.replace(/\.(\d{3})(\d)/, '.$1/$2');
+      v = v.replace(/(\d{4})(\d)/, '$1-$2');
+      input.value = v;
+    }
+
+    function authenticateClientByCnpj() {
+      const raw = document.getElementById('cnpj-login-input').value.replace(/\D/g, '');
+      const errorEl = document.getElementById('cnpj-login-error');
+      const found = Object.values(state.clients).find(c => c.cnpj.replace(/\D/g, '') === raw);
+
+      if (!found || raw.length < 14) {
+        errorEl.textContent = 'CNPJ não encontrado na base da Mídia Tupã. Verifique os números digitados.';
+        errorEl.classList.remove('hidden');
+        return;
+      }
+
+      errorEl.classList.add('hidden');
+      document.getElementById('client-login-box').classList.add('hidden');
+      document.getElementById('client-logged-view').classList.remove('hidden');
+      renderLoggedClientPortal(found);
+    }
+
+    function logoutClient() {
+      document.getElementById('cnpj-login-input').value = '';
+      document.getElementById('client-logged-view').classList.add('hidden');
+      document.getElementById('client-login-box').classList.remove('hidden');
+    }
+
+    function renderLoggedClientPortal(client) {
+      document.getElementById('logged-client-name').textContent = client.name;
+      document.getElementById('logged-client-cnpj').textContent = `CNPJ: ${client.cnpj} • ${client.tag}`;
+
+      document.getElementById('logged-client-contract').innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-200">
+          <h3 class="font-brand text-base font-bold text-stone-900">Seu Contrato & Escopo Contratado</h3>
+          <span class="text-xs px-3 py-1 rounded-full font-bold ${client.contractSigned ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">
+            ${client.contractStatus}
+          </span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 text-xs">
+          <div>
+            <p class="font-bold text-emerald-800 mb-1.5">✔ Serviços Inclusos no seu Plano:</p>
+            <ul class="space-y-1 text-stone-700">${client.scopeIncluded.map(i => `<li>• ${i}</li>`).join('')}</ul>
+          </div>
+          <div>
+            <p class="font-bold text-stone-800 mb-1.5">📦 Modelo de Entrega Final:</p>
+            <p class="text-stone-600">${client.finalDelivery}</p>
+          </div>
+        </div>
+      `;
+
+      const items = state.calendarItems.filter(i => i.client === client.id);
+      let gridHtml = '';
+      for (let d = 1; d <= 31; d++) {
+        const dayItems = items.filter(i => Number(i.day) === d);
+        gridHtml += `
+          <div class="min-h-[68px] p-1.5 rounded-lg border border-stone-200 bg-stone-50">
+            <span class="text-[10px] font-bold text-stone-400">${d}</span>
+            <div class="space-y-1 mt-1">
+              ${dayItems.map(item => {
+                const c = item.status === 'pronto' ? 'bg-emerald-500 text-white' : item.status === 'andamento' ? 'bg-amber-400 text-black' : 'bg-red-600 text-white';
+                return `<div class="text-[10px] px-1.5 py-0.5 rounded font-semibold truncate ${c}">${item.title}</div>`;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+      document.getElementById('client-portal-visual-grid').innerHTML = gridHtml;
+
+      document.getElementById('client-portal-list').innerHTML = items.sort((a, b) => a.day - b.day).map(item => {
+        const badge = item.status === 'pronto'
+          ? '<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">Pronto</span>'
+          : item.status === 'andamento'
+            ? '<span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold">Em Andamento</span>'
+            : '<span class="px-2.5 py-0.5 rounded-full bg-red-100 text-red-800 font-bold">Não Feito</span>';
+        return `
+          <div class="p-3 rounded-lg border border-stone-200 flex items-center justify-between text-xs">
+            <span><strong>Dia ${item.day}:</strong> ${item.title}</span>
+            ${badge}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================
+    // AÇÕES DOS MODAIS E CHECKLISTS
+    // =========================================================
+    function openTaskModal() {
+      document.getElementById('task-id').value = '';
+      document.getElementById('task-title').value = '';
+      document.getElementById('task-notes').value = '';
+      document.getElementById('task-modal').classList.remove('hidden');
+    }
+    function closeTaskModal() { document.getElementById('task-modal').classList.add('hidden'); }
+
+    function saveTask() {
+      const title = document.getElementById('task-title').value.trim();
+      if (!title) return;
+      state.tasks.push({
+        id: Date.now(),
+        client: document.getElementById('task-client').value,
+        title,
+        stage: document.getElementById('task-stage').value,
+        due: document.getElementById('task-due').value,
+        notes: document.getElementById('task-notes').value.trim()
+      });
+      saveState();
+      closeTaskModal();
+      renderAll();
+    }
+
+    function moveTaskStage(id, dir) {
+      const task = state.tasks.find(t => t.id === id);
+      if (!task) return;
+      const idx = STAGES.findIndex(s => s.id === task.stage);
+      const next = STAGES[idx + dir];
+      if (next) {
+        task.stage = next.id;
+        saveState();
+        renderAll();
+      }
+    }
+
+    function deleteTask(id) {
+      state.tasks = state.tasks.filter(t => t.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    function openDiariaModal() { document.getElementById('diaria-modal').classList.remove('hidden'); }
+    function closeDiariaModal() { document.getElementById('diaria-modal').classList.add('hidden'); }
+
+    function saveDiaria() {
+      const date = document.getElementById('diaria-date').value || new Date().toISOString().slice(0, 10);
+      const hours = document.getElementById('diaria-hours').value || 'Sem limite';
+      const driveUploaded = document.getElementById('diaria-drive').checked;
+      state.diariasDaniele.push({ id: Date.now(), date, hours, driveUploaded });
+      saveState();
+      closeDiariaModal();
+      renderAll();
+    }
+
+    function toggleDiariaDrive(id) {
+      const d = state.diariasDaniele.find(x => x.id === id);
+      if (d) {
+        d.driveUploaded = !d.driveUploaded;
+        saveState();
+        renderAll();
+      }
+    }
+
+    function toggleWeeklyItem(id) {
+      const item = state.weeklyChecklist.find(x => x.id === id);
+      if (item) {
+        item.done = !item.done;
+        saveState();
+        renderAll();
+      }
+    }
+
+    function resetWeeklyChecklist() {
+      state.weeklyChecklist.forEach(i => i.done = false);
+      saveState();
+      renderAll();
+    }
+
+    function openTrafficModal() {
+      const title = prompt('Qual vídeo a equipe de tráfego pago da Saudfarma pediu para gravar?');
+      if (!title) return;
+      state.trafficQueue.push({ id: Date.now(), title, recorded: false, driveUploaded: false });
+      saveState();
+      renderAll();
+    }
+
+    function toggleTrafficFlag(id, field) {
+      const item = state.trafficQueue.find(x => x.id === id);
+      if (item) {
+        item[field] = !item[field];
+        saveState();
+        renderAll();
+      }
+    }
+
+    function openCalendarItemModal() { document.getElementById('cal-item-modal').classList.remove('hidden'); }
+    function closeCalendarItemModal() { document.getElementById('cal-item-modal').classList.add('hidden'); }
+
+    function saveCalendarItem() {
+      const title = document.getElementById('cal-item-title').value.trim();
+      if (!title) return;
+      state.calendarItems.push({
+        id: Date.now(),
+        client: document.getElementById('cal-item-client').value,
+        day: parseInt(document.getElementById('cal-item-day').value, 10) || 1,
+        title,
+        status: document.getElementById('cal-item-status').value
+      });
+      saveState();
+      closeCalendarItemModal();
+      renderAll();
+    }
+
+    // Inicialização
+    renderAll();
+    loadStateFromCloud();
+  </script>
+</body>
+</html>
