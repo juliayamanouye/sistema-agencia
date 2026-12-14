@@ -884,4 +884,701 @@
       const daniCount = state.diariasDaniele.length;
 
       grid.innerHTML = Object.values(state.clients).map(c => {
-        const badgeContract = c.contract
+        const badgeContract = c.contractSigned
+          ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">✔ Contrato Assinado</span>`
+          : `<span class="text-[11px] px-2 py-0.5 rounded-full bg-red-100 text-[#C81010] font-semibold">⚠ Assinatura Pendente</span>`;
+
+        let extraWidget = '';
+        if (c.id === 'daniele') {
+          extraWidget = `
+            <div class="mt-3 pt-3 border-t border-stone-100 space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold text-stone-700">Diárias no Mês: ${daniCount}/3</span>
+                <button onclick="openDiariaModal()" class="px-2.5 py-1 rounded bg-[#111111] text-[#D4AF37] font-semibold">+ Registrar Diária</button>
+              </div>
+              <div class="space-y-1">
+                ${state.diariasDaniele.map(d => `
+                  <div class="flex items-center justify-between text-[11px] bg-stone-50 px-2.5 py-1.5 rounded border border-stone-200">
+                    <span>📅 ${d.date} (${d.hours})</span>
+                    <button onclick="toggleDiariaDrive(${d.id})" class="px-2 py-0.5 rounded font-semibold ${d.driveUploaded ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">
+                      ${d.driveUploaded ? '✔ No Drive Equipe' : 'Subir no Drive'}
+                    </button>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="bg-white rounded-xl border ${c.contractSigned ? 'border-stone-200' : 'border-red-300'} p-5 shadow-sm flex flex-col justify-between">
+            <div>
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-[#B59124]">${c.tag}</span>
+                  <h3 class="font-bold text-base text-stone-900 mt-0.5">${c.name}</h3>
+                </div>
+                ${badgeContract}
+              </div>
+              <p class="text-xs text-stone-500 mt-1">${c.profileNote}</p>
+              <ul class="mt-3 space-y-1 text-xs text-stone-700">
+                ${c.scopeIncluded.map(item => `<li>• ${item}</li>`).join('')}
+              </ul>
+              ${extraWidget}
+            </div>
+            <div class="mt-4 pt-3 border-t border-stone-100 flex items-center justify-between text-xs">
+              <span class="text-stone-400">CNPJ: ${c.cnpj}</span>
+              <button onclick="previewClientPortal('${c.cnpj}')" class="text-[#B59124] hover:underline font-bold">
+                Ver Portal →
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderWeeklyChecklist() {
+      const container = document.getElementById('weekly-checklist-container');
+      container.innerHTML = state.weeklyChecklist.map(item => `
+        <label class="flex items-center justify-between p-2.5 rounded-lg border ${item.done ? 'bg-emerald-50/60 border-emerald-200' : 'bg-stone-50 border-stone-200'} cursor-pointer">
+          <div class="flex items-center gap-2.5">
+            <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleWeeklyItem('${item.id}')" class="w-4 h-4 accent-black" />
+            <div>
+              <p class="text-xs font-semibold ${item.done ? 'line-through text-stone-400' : 'text-stone-800'}">${item.label}</p>
+              <p class="text-[11px] text-stone-500">${item.client}</p>
+            </div>
+          </div>
+          <span class="text-[11px] font-bold ${item.done ? 'text-emerald-700' : 'text-amber-700'}">${item.done ? 'Concluído' : 'Pendente'}</span>
+        </label>
+      `).join('');
+    }
+
+    function renderTrafficQueue() {
+      const container = document.getElementById('traffic-queue-container');
+      container.innerHTML = state.trafficQueue.map(item => `
+        <div class="p-3 rounded-lg border border-stone-200 bg-stone-50 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p class="text-xs font-bold text-stone-800">${item.title}</p>
+            <p class="text-[11px] text-stone-500">Entrega bruta (sem edição) no Drive</p>
+          </div>
+          <div class="flex items-center gap-1.5 text-[11px]">
+            <button onclick="toggleTrafficFlag(${item.id}, 'recorded')" class="px-2 py-1 rounded font-semibold ${item.recorded ? 'bg-emerald-100 text-emerald-800' : 'bg-white border border-stone-300 text-stone-700'}">
+              ${item.recorded ? '✔ Gravado' : 'Marcar Gravado'}
+            </button>
+            <button onclick="toggleTrafficFlag(${item.id}, 'driveUploaded')" class="px-2 py-1 rounded font-semibold ${item.driveUploaded ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-900'}">
+              ${item.driveUploaded ? '✔ No Drive' : 'Subir Drive'}
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderKanban() {
+      const filter = document.getElementById('kanban-client-filter').value;
+      const container = document.getElementById('vertical-kanban-container');
+
+      container.innerHTML = STAGES.map((stage, stageIdx) => {
+        const tasksInStage = state.tasks.filter(t => t.stage === stage.id && (filter === 'all' || t.client === filter));
+        return `
+          <div class="bg-white rounded-xl border border-stone-200 shadow-sm overflow-hidden">
+            <div class="px-4 py-3 bg-stone-50 border-b border-stone-200 flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${stage.badge}">${stage.label}</span>
+                <span class="text-xs text-stone-500 font-semibold">(${tasksInStage.length})</span>
+              </div>
+            </div>
+            <div class="p-3 space-y-2">
+              ${tasksInStage.length === 0 ? `<p class="text-xs text-stone-400 italic py-2 px-1">Nenhuma demanda nesta etapa.</p>` : ''}
+              ${tasksInStage.map(task => {
+                const clientObj = state.clients[task.client];
+                return `
+                  <div class="p-3 rounded-lg border border-stone-200 hover:border-[#D4AF37] bg-white flex flex-wrap items-center justify-between gap-3 transition">
+                    <div>
+                      <div class="flex items-center gap-2">
+                        <span class="text-[11px] font-bold uppercase text-[#B59124]">${clientObj ? clientObj.name : task.client}</span>
+                        ${task.due ? `<span class="text-[11px] text-stone-400">• Prazo: ${task.due}</span>` : ''}
+                      </div>
+                      <p class="text-sm font-bold text-stone-900">${task.title}</p>
+                      ${task.notes ? `<p class="text-xs text-stone-500 mt-0.5">${task.notes}</p>` : ''}
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      ${stageIdx > 0 ? `<button onclick="moveTaskStage(${task.id}, -1)" class="px-2.5 py-1 rounded border border-stone-300 text-xs hover:bg-stone-100">↑ Voltar</button>` : ''}
+                      ${stageIdx < STAGES.length - 1 ? `<button onclick="moveTaskStage(${task.id}, 1)" class="px-2.5 py-1 rounded bg-[#111111] text-[#D4AF37] text-xs font-semibold hover:bg-stone-800">Avançar ↓</button>` : ''}
+                      <button onclick="deleteTask(${task.id})" class="px-2 py-1 rounded text-xs text-red-600 hover:bg-red-50">Excluir</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function setCalendarClientTab(clientId) {
+      currentCalendarClient = clientId;
+      document.querySelectorAll('.cal-client-tab').forEach(btn => {
+        btn.className = 'cal-client-tab px-3 py-2 bg-white text-stone-700 hover:bg-stone-50';
+      });
+      const activeBtn = document.getElementById(`cal-tab-${clientId}`);
+      if (activeBtn) {
+        activeBtn.className = 'cal-client-tab px-3 py-2 bg-[#111111] text-[#D4AF37]';
+      }
+      renderCalendarSection();
+    }
+
+    function renderCalendarSection() {
+      const now = new Date();
+      const monthName = now.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+      document.getElementById('calendar-month-title').textContent = monthName.charAt(0).toUpperCase() + monthName.slice(1);
+
+      const items = state.calendarItems.filter(i => currentCalendarClient === 'all' || i.client === currentCalendarClient);
+      const total = items.length;
+      const done = items.filter(i => i.status === 'pronto').length;
+      const doing = items.filter(i => i.status === 'andamento').length;
+      const notDone = items.filter(i => i.status === 'nao_feito').length;
+
+      document.getElementById('calendar-stats-bar').innerHTML = `
+        <div class="bg-white p-3 rounded-xl border border-stone-200"><p class="text-[11px] text-stone-500">Total Entregas</p><p class="text-xl font-bold">${total}</p></div>
+        <div class="bg-emerald-50 p-3 rounded-xl border border-emerald-200"><p class="text-[11px] text-emerald-700 font-semibold">Pronto (Verde)</p><p class="text-xl font-bold text-emerald-800">${done}</p></div>
+        <div class="bg-amber-50 p-3 rounded-xl border border-amber-200"><p class="text-[11px] text-amber-800 font-semibold">Em Andamento (Amarelo)</p><p class="text-xl font-bold text-amber-900">${doing}</p></div>
+        <div class="bg-red-50 p-3 rounded-xl border border-red-200"><p class="text-[11px] text-red-700 font-semibold">Não Feito (Vermelho)</p><p class="text-xl font-bold text-red-800">${notDone}</p></div>
+      `;
+
+      const grid = document.getElementById('visual-month-grid');
+      let cellsHtml = '';
+      for (let d = 1; d <= 31; d++) {
+        const dayItems = items.filter(i => Number(i.day) === d);
+        cellsHtml += `
+          <div class="min-h-[78px] p-1.5 rounded-lg border border-stone-200 bg-stone-50/70 flex flex-col justify-between">
+            <span class="text-[11px] font-bold text-stone-500">${d}</span>
+            <div class="space-y-1 mt-1">
+              ${dayItems.map(item => {
+                const colorClass = item.status === 'pronto'
+                  ? 'bg-emerald-500 text-white'
+                  : item.status === 'andamento'
+                    ? 'bg-amber-400 text-stone-950'
+                    : 'bg-red-600 text-white';
+                return `
+                  <button onclick="cycleCalendarStatus(${item.id})" title="Clique para alternar status" class="w-full text-left text-[10px] leading-tight px-1.5 py-1 rounded font-semibold truncate block ${colorClass}">
+                    ${item.title}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+      grid.innerHTML = cellsHtml;
+
+      const listContainer = document.getElementById('calendar-list-container');
+      const sorted = [...items].sort((a, b) => a.day - b.day);
+      listContainer.innerHTML = sorted.map(item => {
+        const clientName = state.clients[item.client]?.name || item.client;
+        return `
+          <div class="p-3 rounded-xl border border-stone-200 flex flex-wrap items-center justify-between gap-3 bg-stone-50/50">
+            <div class="flex items-center gap-3">
+              <span class="w-9 h-9 rounded-lg bg-[#111111] text-[#D4AF37] font-bold text-xs flex items-center justify-center shrink-0">
+                Dia ${item.day}
+              </span>
+              <div>
+                <p class="text-xs font-bold text-stone-900">${item.title}</p>
+                <p class="text-[11px] text-stone-500">${clientName}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 text-xs">
+              <button onclick="setCalendarItemStatus(${item.id}, 'pronto')" class="px-2.5 py-1 rounded font-semibold ${item.status === 'pronto' ? 'bg-emerald-600 text-white' : 'bg-white border border-stone-300 text-stone-600'}">Pronto</button>
+              <button onclick="setCalendarItemStatus(${item.id}, 'andamento')" class="px-2.5 py-1 rounded font-semibold ${item.status === 'andamento' ? 'bg-amber-400 text-black' : 'bg-white border border-stone-300 text-stone-600'}">Andamento</button>
+              <button onclick="setCalendarItemStatus(${item.id}, 'nao_feito')" class="px-2.5 py-1 rounded font-semibold ${item.status === 'nao_feito' ? 'bg-red-600 text-white' : 'bg-white border border-stone-300 text-stone-600'}">Não Feito</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function cycleCalendarStatus(id) {
+      const order = ['nao_feito', 'andamento', 'pronto'];
+      const item = state.calendarItems.find(i => i.id === id);
+      if (!item) return;
+      const next = order[(order.indexOf(item.status) + 1) % order.length];
+      item.status = next;
+      saveState();
+      renderAll();
+    }
+
+    function setCalendarItemStatus(id, status) {
+      const item = state.calendarItems.find(i => i.id === id);
+      if (!item) return;
+      item.status = status;
+      saveState();
+      renderAll();
+    }
+
+    async function handleCalendarPdfUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      try {
+        const buffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+        let fullText = '';
+        for (let p = 1; p <= pdf.numPages; p++) {
+          const page = await pdf.getPage(p);
+          const content = await page.getTextContent();
+          fullText += content.items.map(i => i.str).join(' ') + '\n';
+        }
+        const targetClient = currentCalendarClient === 'all' ? 'saudfarma' : currentCalendarClient;
+        const lines = fullText.split(/\n|\.|;/).map(l => l.trim()).filter(l => l.length > 8).slice(0, 8);
+        lines.forEach((line, idx) => {
+          state.calendarItems.push({
+            id: Date.now() + idx,
+            client: targetClient,
+            day: Math.min(28, (idx + 1) * 3),
+            title: line.slice(0, 48),
+            status: 'nao_feito'
+          });
+        });
+        saveState();
+        renderAll();
+        alert(`PDF importado! ${lines.length} entregas adicionadas ao calendário.`);
+      } catch (e) {
+        alert('Não foi possível ler o PDF automaticamente. Você pode adicionar as datas manualmente no botão "+ Adicionar Data".');
+      }
+    }
+
+    function renderContracts() {
+      const grid = document.getElementById('contracts-grid');
+      grid.innerHTML = Object.values(state.clients).map(c => `
+        <div class="bg-white rounded-xl border border-stone-200 p-5 shadow-sm space-y-4">
+          <div class="flex items-start justify-between">
+            <div>
+              <h3 class="font-bold text-base text-stone-900">${c.name}</h3>
+              <p class="text-xs text-stone-500">${c.contractStatus}</p>
+            </div>
+            <button onclick="toggleContractSigned('${c.id}')" class="text-xs px-2.5 py-1 rounded-full font-bold ${c.contractSigned ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">
+              ${c.contractSigned ? '✔ Assinado' : '⚠ Não Assinado'}
+            </button>
+          </div>
+
+          <div class="bg-stone-50 p-3 rounded-lg border border-stone-200">
+            <label class="block text-[11px] font-bold uppercase text-stone-600 mb-1">CNPJ para Acesso no Portal</label>
+            <div class="flex gap-2">
+              <input type="text" value="${c.cnpj}" onchange="updateClientCnpj('${c.id}', this.value)" class="flex-1 text-xs font-semibold border border-stone-300 rounded px-2.5 py-1.5 bg-white" />
+              <button onclick="previewClientPortal('${c.cnpj}')" class="px-2.5 py-1.5 rounded bg-[#111111] text-[#D4AF37] text-xs font-bold">Testar</button>
+            </div>
+          </div>
+
+          <div class="space-y-2 text-xs">
+            <div>
+              <p class="font-bold text-emerald-800">✔ No Escopo Contratado:</p>
+              <ul class="mt-1 space-y-1 text-stone-700">
+                ${c.scopeIncluded.map(i => `<li>• ${i}</li>`).join('')}
+              </ul>
+            </div>
+            <div>
+              <p class="font-bold text-red-800">✖ Fora do Escopo:</p>
+              <ul class="mt-1 space-y-1 text-stone-600">
+                ${c.scopeExcluded.map(i => `<li>• ${i}</li>`).join('')}
+              </ul>
+            </div>
+            <div class="pt-2 border-t border-stone-100">
+              <p class="font-bold text-stone-800">📦 Entrega Final:</p>
+              <p class="text-stone-600 mt-0.5">${c.finalDelivery}</p>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function updateClientCnpj(clientId, newCnpj) {
+      state.clients[clientId].cnpj = newCnpj.trim();
+      saveState();
+      renderAll();
+    }
+
+    function toggleContractSigned(clientId) {
+      state.clients[clientId].contractSigned = !state.clients[clientId].contractSigned;
+      state.clients[clientId].contractStatus = state.clients[clientId].contractSigned
+        ? 'Contrato Renovado & Assinado'
+        : 'Renovado boca a boca — Assinatura Pendente';
+      saveState();
+      renderAll();
+    }
+
+    function addProposalItem() {
+      const desc = document.getElementById('item-desc').value.trim();
+      const unitType = document.getElementById('item-unit-type').value;
+      const qty = parseFloat(document.getElementById('item-qty').value) || 1;
+      const rate = parseFloat(document.getElementById('item-rate').value) || 0;
+
+      if (!desc) {
+        alert('Digite a descrição do serviço.');
+        return;
+      }
+      currentProposalItems.push({ id: Date.now(), desc, unitType, qty, rate });
+      document.getElementById('item-desc').value = '';
+      renderProposalBuilder();
+    }
+
+    function removeProposalItem(id) {
+      currentProposalItems = currentProposalItems.filter(i => i.id !== id);
+      renderProposalBuilder();
+    }
+
+    function formatBRL(val) {
+      return val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    function renderProposalBuilder() {
+      const list = document.getElementById('proposal-builder-items');
+      list.innerHTML = currentProposalItems.map(item => `
+        <div class="flex items-center justify-between p-2 rounded-lg bg-stone-50 border border-stone-200 text-xs">
+          <div>
+            <p class="font-bold text-stone-800">${item.desc}</p>
+            <p class="text-stone-500">${item.qty}x (${item.unitType}) • ${formatBRL(item.rate)}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-stone-900">${formatBRL(item.qty * item.rate)}</span>
+            <button onclick="removeProposalItem(${item.id})" class="text-red-600 font-bold px-1.5">&times;</button>
+          </div>
+        </div>
+      `).join('');
+      updateProposalPreview();
+    }
+
+    function updateProposalPreview() {
+      document.getElementById('prev-date').textContent = new Date().toLocaleDateString('pt-BR');
+      document.getElementById('prev-client').textContent = document.getElementById('prop-client-name').value || 'Cliente / Empresa';
+      document.getElementById('prev-contact').textContent = 'A/C: ' + (document.getElementById('prop-contact-name').value || 'Responsável');
+      document.getElementById('prev-title').textContent = document.getElementById('prop-title').value || 'Proposta de Serviços';
+      document.getElementById('prev-validity').textContent = document.getElementById('prop-validity').value || '7 dias';
+      document.getElementById('prev-payment').textContent = document.getElementById('prop-payment').value || '';
+      document.getElementById('prev-notes').textContent = document.getElementById('prop-notes').value || '';
+
+      const unitLabels = { hora: 'Por Hora', entrega: 'Por Entrega', pacote: 'Pacote Mensal' };
+      const tbody = document.getElementById('prev-items-tbody');
+      let subtotal = 0;
+
+      tbody.innerHTML = currentProposalItems.map(item => {
+        const lineTotal = item.qty * item.rate;
+        subtotal += lineTotal;
+        return `
+          <tr>
+            <td class="py-2.5 px-3 font-medium text-stone-900">${item.desc}</td>
+            <td class="py-2.5 px-3 text-center text-stone-600">${unitLabels[item.unitType] || item.unitType}</td>
+            <td class="py-2.5 px-3 text-center">${item.qty}${item.unitType === 'hora' ? 'h' : ''}</td>
+            <td class="py-2.5 px-3 text-right">${formatBRL(item.rate)}</td>
+            <td class="py-2.5 px-3 text-right font-bold text-stone-900">${formatBRL(lineTotal)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const discount = parseFloat(document.getElementById('prop-discount').value) || 0;
+      const total = Math.max(0, subtotal - discount);
+
+      document.getElementById('prev-subtotal').textContent = formatBRL(subtotal);
+      document.getElementById('prev-discount').textContent = '- ' + formatBRL(discount);
+      document.getElementById('prev-total').textContent = formatBRL(total);
+    }
+
+    function saveProposalToHistory() {
+      const clientName = document.getElementById('prop-client-name').value.trim() || 'Cliente sem nome';
+      const title = document.getElementById('prop-title').value.trim();
+      const discount = parseFloat(document.getElementById('prop-discount').value) || 0;
+      const subtotal = currentProposalItems.reduce((acc, i) => acc + i.qty * i.rate, 0);
+      const total = Math.max(0, subtotal - discount);
+
+      state.proposals.unshift({
+        id: Date.now(),
+        date: new Date().toLocaleDateString('pt-BR'),
+        clientName,
+        title,
+        total,
+        status: 'Enviada',
+        items: [...currentProposalItems]
+      });
+      saveState();
+      renderSavedProposals();
+      alert('Proposta salva no histórico!');
+    }
+
+    function renderSavedProposals() {
+      const container = document.getElementById('saved-proposals-list');
+      if (!state.proposals || state.proposals.length === 0) {
+        container.innerHTML = `<p class="text-xs text-stone-400">Nenhuma proposta salva ainda.</p>`;
+        return;
+      }
+      container.innerHTML = state.proposals.map(p => `
+        <div class="p-3 rounded-lg border border-stone-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div>
+            <p class="font-bold text-stone-900">${p.clientName} — ${p.title}</p>
+            <p class="text-stone-500">Data: ${p.date} • Valor: <strong class="text-stone-900">${formatBRL(p.total)}</strong></p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select onchange="updateProposalStatus(${p.id}, this.value)" class="border border-stone-300 rounded px-2 py-1 text-xs font-semibold">
+              <option value="Enviada" ${p.status === 'Enviada' ? 'selected' : ''}>Enviada</option>
+              <option value="Aprovada" ${p.status === 'Aprovada' ? 'selected' : ''}>✔ Aprovada</option>
+              <option value="Recusada" ${p.status === 'Recusada' ? 'selected' : ''}>Recusada</option>
+            </select>
+            <button onclick="deleteProposal(${p.id})" class="text-red-600 hover:underline">Excluir</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function updateProposalStatus(id, status) {
+      const p = state.proposals.find(x => x.id === id);
+      if (p) {
+        p.status = status;
+        saveState();
+      }
+    }
+
+    function deleteProposal(id) {
+      state.proposals = state.proposals.filter(x => x.id !== id);
+      saveState();
+      renderSavedProposals();
+    }
+
+    function resetProposalForm() {
+      document.getElementById('prop-client-name').value = '';
+      document.getElementById('prop-contact-name').value = '';
+      document.getElementById('prop-discount').value = '0';
+      currentProposalItems = [];
+      renderProposalBuilder();
+    }
+
+    function copyProposalWhatsApp() {
+      const client = document.getElementById('prop-client-name').value || 'Cliente';
+      const title = document.getElementById('prop-title').value;
+      const total = document.getElementById('prev-total').textContent;
+      const lines = currentProposalItems.map(i => `• ${i.desc} (${i.qty}x): ${formatBRL(i.qty * i.rate)}`).join('\n');
+      const text = `*PROPOSTA COMERCIAL — MÍDIA TUPÃ*\n\nOlá, *${client}*! Segue o resumo do orçamento para *${title}*:\n\n${lines}\n\n*Investimento Total:* ${total}\n_Validade: ${document.getElementById('prop-validity').value}_`;
+      navigator.clipboard.writeText(text);
+      alert('Resumo copiado! Basta colar no WhatsApp do cliente.');
+    }
+
+    function switchToClientPortal() {
+      document.getElementById('admin-shell').classList.add('hidden');
+      document.getElementById('client-portal-shell').classList.remove('hidden');
+      document.getElementById('client-login-box').classList.remove('hidden');
+      document.getElementById('client-logged-view').classList.add('hidden');
+    }
+
+    function exitClientPortal() {
+      document.getElementById('client-portal-shell').classList.add('hidden');
+      document.getElementById('admin-shell').classList.remove('hidden');
+    }
+
+    function previewClientPortal(cnpj) {
+      switchToClientPortal();
+      document.getElementById('cnpj-login-input').value = cnpj;
+      authenticateClientByCnpj();
+    }
+
+    function maskCnpjInput(input) {
+      let v = input.value.replace(/\D/g, '');
+      v = v.replace(/^(\d{2})(\d)/, '$1.$2');
+      v = v.replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3');
+      v = v.replace(/\.(\d{3})(\d)/, '.$1/$2');
+      v = v.replace(/(\d{4})(\d)/, '$1-$2');
+      input.value = v;
+    }
+
+    function authenticateClientByCnpj() {
+      const raw = document.getElementById('cnpj-login-input').value.replace(/\D/g, '');
+      const errorEl = document.getElementById('cnpj-login-error');
+      const found = Object.values(state.clients).find(c => c.cnpj.replace(/\D/g, '') === raw);
+
+      if (!found || raw.length < 14) {
+        errorEl.textContent = 'CNPJ não encontrado na base da Mídia Tupã. Verifique os números digitados.';
+        errorEl.classList.remove('hidden');
+        return;
+      }
+
+      errorEl.classList.add('hidden');
+      document.getElementById('client-login-box').classList.add('hidden');
+      document.getElementById('client-logged-view').classList.remove('hidden');
+      renderLoggedClientPortal(found);
+    }
+
+    function logoutClient() {
+      document.getElementById('cnpj-login-input').value = '';
+      document.getElementById('client-logged-view').classList.add('hidden');
+      document.getElementById('client-login-box').classList.remove('hidden');
+    }
+
+    function renderLoggedClientPortal(client) {
+      document.getElementById('logged-client-name').textContent = client.name;
+      document.getElementById('logged-client-cnpj').textContent = `CNPJ: ${client.cnpj} • ${client.tag}`;
+
+      document.getElementById('logged-client-contract').innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-200">
+          <h3 class="font-brand text-base font-bold text-stone-900">Seu Contrato & Escopo Contratado</h3>
+          <span class="text-xs px-3 py-1 rounded-full font-bold ${client.contractSigned ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">
+            ${client.contractStatus}
+          </span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 text-xs">
+          <div>
+            <p class="font-bold text-emerald-800 mb-1.5">✔ Serviços Inclusos no seu Plano:</p>
+            <ul class="space-y-1 text-stone-700">${client.scopeIncluded.map(i => `<li>• ${i}</li>`).join('')}</ul>
+          </div>
+          <div>
+            <p class="font-bold text-stone-800 mb-1.5">📦 Modelo de Entrega Final:</p>
+            <p class="text-stone-600">${client.finalDelivery}</p>
+          </div>
+        </div>
+      `;
+
+      const items = state.calendarItems.filter(i => i.client === client.id);
+      let gridHtml = '';
+      for (let d = 1; d <= 31; d++) {
+        const dayItems = items.filter(i => Number(i.day) === d);
+        gridHtml += `
+          <div class="min-h-[68px] p-1.5 rounded-lg border border-stone-200 bg-stone-50">
+            <span class="text-[10px] font-bold text-stone-400">${d}</span>
+            <div class="space-y-1 mt-1">
+              ${dayItems.map(item => {
+                const c = item.status === 'pronto' ? 'bg-emerald-500 text-white' : item.status === 'andamento' ? 'bg-amber-400 text-black' : 'bg-red-600 text-white';
+                return `<div class="text-[10px] px-1.5 py-0.5 rounded font-semibold truncate ${c}">${item.title}</div>`;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+      document.getElementById('client-portal-visual-grid').innerHTML = gridHtml;
+
+      document.getElementById('client-portal-list').innerHTML = items.sort((a, b) => a.day - b.day).map(item => {
+        const badge = item.status === 'pronto'
+          ? '<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">Pronto</span>'
+          : item.status === 'andamento'
+            ? '<span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold">Em Andamento</span>'
+            : '<span class="px-2.5 py-0.5 rounded-full bg-red-100 text-red-800 font-bold">Não Feito</span>';
+        return `
+          <div class="p-3 rounded-lg border border-stone-200 flex items-center justify-between text-xs">
+            <span><strong>Dia ${item.day}:</strong> ${item.title}</span>
+            ${badge}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openTaskModal() {
+      document.getElementById('task-id').value = '';
+      document.getElementById('task-title').value = '';
+      document.getElementById('task-notes').value = '';
+      document.getElementById('task-modal').classList.remove('hidden');
+    }
+    function closeTaskModal() { document.getElementById('task-modal').classList.add('hidden'); }
+
+    function saveTask() {
+      const title = document.getElementById('task-title').value.trim();
+      if (!title) return;
+      state.tasks.push({
+        id: Date.now(),
+        client: document.getElementById('task-client').value,
+        title,
+        stage: document.getElementById('task-stage').value,
+        due: document.getElementById('task-due').value,
+        notes: document.getElementById('task-notes').value.trim()
+      });
+      saveState();
+      closeTaskModal();
+      renderAll();
+    }
+
+    function moveTaskStage(id, dir) {
+      const task = state.tasks.find(t => t.id === id);
+      if (!task) return;
+      const idx = STAGES.findIndex(s => s.id === task.stage);
+      const next = STAGES[idx + dir];
+      if (next) {
+        task.stage = next.id;
+        saveState();
+        renderAll();
+      }
+    }
+
+    function deleteTask(id) {
+      state.tasks = state.tasks.filter(t => t.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    function openDiariaModal() { document.getElementById('diaria-modal').classList.remove('hidden'); }
+    function closeDiariaModal() { document.getElementById('diaria-modal').classList.add('hidden'); }
+
+    function saveDiaria() {
+      const date = document.getElementById('diaria-date').value || new Date().toISOString().slice(0, 10);
+      const hours = document.getElementById('diaria-hours').value || 'Sem limite';
+      const driveUploaded = document.getElementById('diaria-drive').checked;
+      state.diariasDaniele.push({ id: Date.now(), date, hours, driveUploaded });
+      saveState();
+      closeDiariaModal();
+      renderAll();
+    }
+
+    function toggleDiariaDrive(id) {
+      const d = state.diariasDaniele.find(x => x.id === id);
+      if (d) {
+        d.driveUploaded = !d.driveUploaded;
+        saveState();
+        renderAll();
+      }
+    }
+
+    function toggleWeeklyItem(id) {
+      const item = state.weeklyChecklist.find(x => x.id === id);
+      if (item) {
+        item.done = !item.done;
+        saveState();
+        renderAll();
+      }
+    }
+
+    function resetWeeklyChecklist() {
+      state.weeklyChecklist.forEach(i => i.done = false);
+      saveState();
+      renderAll();
+    }
+
+    function openTrafficModal() {
+      const title = prompt('Qual vídeo a equipe de tráfego pago da Saudfarma pediu para gravar?');
+      if (!title) return;
+      state.trafficQueue.push({ id: Date.now(), title, recorded: false, driveUploaded: false });
+      saveState();
+      renderAll();
+    }
+
+    function toggleTrafficFlag(id, field) {
+      const item = state.trafficQueue.find(x => x.id === id);
+      if (item) {
+        item[field] = !item[field];
+        saveState();
+        renderAll();
+      }
+    }
+
+    function openCalendarItemModal() { document.getElementById('cal-item-modal').classList.remove('hidden'); }
+    function closeCalendarItemModal() { document.getElementById('cal-item-modal').classList.add('hidden'); }
+
+    function saveCalendarItem() {
+      const title = document.getElementById('cal-item-title').value.trim();
+      if (!title) return;
+      state.calendarItems.push({
+        id: Date.now(),
+        client: document.getElementById('cal-item-client').value,
+        day: parseInt(document.getElementById('cal-item-day').value, 10) || 1,
+        title,
+        status: document.getElementById('cal-item-status').value
+      });
+      saveState();
+      closeCalendarItemModal();
+      renderAll();
+    }
+
+    renderAll();
+    loadStateFromCloud();
+  </script>
+</body>
+</html>
