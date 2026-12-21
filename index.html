@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mídia Tupã</title>
+  <title>Mídia Tupã — Sistema de Gestão & Portal do Cliente</title>
   <link rel="icon" type="image/png" href="logo.png" />
   <link rel="apple-touch-icon" href="logo.png" />
   <script src="https://cdn.tailwindcss.com"></script>
@@ -73,7 +73,7 @@
           </svg>
         </div>
         <h1 class="font-brand text-2xl font-bold text-[#D4AF37] tracking-wider">MÍDIA TUPÃ</h1>
-        <p class="text-xs text-stone-400">Portal do Cliente</p>
+        <p class="text-xs text-stone-400">Acesso Seguro — Portal do Cliente & Gestão da Agência</p>
       </div>
 
       <!-- Alternador Cliente / Admin -->
@@ -769,7 +769,7 @@
   ========================================================= -->
   <script>
     const SUPABASE_URL = 'https://swnznrtxohnewtoixxqu.supabase.co';
-    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InN3bnpucnR4b2huZXd0b2l4eHF1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcyNzczMjEsImV4cCI6MjExMjg1MzMyMX0.C2nYhjnP8KDGfdOvtz39tEEXYYs0vzJa6ER6WKGaesg';
+    const SUPABASE_ANON_KEY = 'sb_publishable_KVAFWGldkixw0eOyKnYkbQ_lsjUcpVG';
     // Senha de Administrador (pode alterar aqui quando quiser)
     const ADMIN_PASSWORD = 'tupa2026';
 
@@ -910,7 +910,6 @@
 
         if (error) throw error;
         if (data && data.dados) {
-          // Migra calendarItems antigos para tasks se existirem
           state = { ...DEFAULT_STATE, ...data.dados };
           if (!state.scripts) state.scripts = DEFAULT_STATE.scripts;
           localStorage.setItem('midia_tupa_state_v2', JSON.stringify(state));
